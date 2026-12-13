@@ -7,6 +7,10 @@
 
   const ALLOWED_TAGS = ['Работа', 'Семья', 'Личное', 'Идеи', 'Покупки'];
   const AUTO_REFRESH_COOLDOWN_MS = 5000;
+  const MAX_TITLE_LENGTH = 240;
+  const MAX_CONTENT_LENGTH = 20000;
+  const MAX_IMPORT_FILE_BYTES = 5 * 1024 * 1024;
+  const MAX_IMPORT_ITEMS = 2000;
   const MONTH_NAMES_RU = [
     'январь', 'февраль', 'март', 'апрель', 'май', 'июнь',
     'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'
@@ -364,6 +368,15 @@
   }
 
   function resetWorkspaceOnSignOut() {
+    if (state.deleteResetTimer) {
+      clearTimeout(state.deleteResetTimer);
+      state.deleteResetTimer = null;
+    }
+    if (state.archiveClearTimer) {
+      clearTimeout(state.archiveClearTimer);
+      state.archiveClearTimer = null;
+    }
+
     state.user = null;
     state.loadedUserId = null;
     state.lastSyncTimestamp = 0;
@@ -371,12 +384,21 @@
     state.editingId = null;
     state.pendingDeleteId = null;
     state.pendingArchiveClear = false;
+    state.doneTodayExpanded = false;
     state.searchQuery = '';
     state.selectedFilterTag = null;
     state.archiveTypeFilter = 'all';
     state.expandedNoteIds.clear();
     state.activeTab = 'tasks';
+
     dom.searchInput.value = '';
+    dom.loginPassword.value = '';
+    dom.itemsList.innerHTML = '';
+    dom.doneTodayList.innerHTML = '';
+    dom.archiveList.innerHTML = '';
+    dom.summaryTiles.innerHTML = '';
+    dom.archiveClearWrap.innerHTML = '';
+    clearLoginError();
     resetComposerForm('task');
   }
 
@@ -562,8 +584,8 @@
     if (!state.user || state.isSubmitting) return;
 
     clearFormError();
-    const title = dom.itemTitleInput.value.trim();
-    const content = dom.itemContentInput.value.trim();
+    const title = dom.itemTitleInput.value.trim().slice(0, MAX_TITLE_LENGTH);
+    const content = dom.itemContentInput.value.trim().slice(0, MAX_CONTENT_LENGTH);
 
     if (!title) {
       showFormError('Введите заголовок');
@@ -1530,13 +1552,15 @@
     if (!type) return null;
 
     const status = ['active', 'done', 'archived'].includes(raw.status) ? raw.status : 'active';
-    const content = typeof raw.content === 'string' ? raw.content : '';
+    const content = typeof raw.content === 'string' ? raw.content.slice(0, MAX_CONTENT_LENGTH) : '';
     const tag = ALLOWED_TAGS.includes(raw.tag) ? raw.tag : null;
     const dueDate = type === 'task' && isValidDateString(raw.due_date) ? raw.due_date : null;
     const isPinned = Boolean(raw.is_pinned);
     const isNew = Boolean(raw.is_new);
     const source = ['web', 'tg_voice', 'tg_text'].includes(raw.source) ? raw.source : 'web';
-    const tgBatchId = typeof raw.tg_batch_id === 'string' && raw.tg_batch_id ? raw.tg_batch_id : null;
+    const tgBatchId = typeof raw.tg_batch_id === 'string' && raw.tg_batch_id.trim()
+      ? raw.tg_batch_id.trim().slice(0, 64)
+      : null;
     const createdAt = normalizeIsoTimestamp(raw.created_at, nowIso);
     const updatedAt = normalizeIsoTimestamp(raw.updated_at, nowIso);
     const doneAt = status === 'done'
@@ -1549,7 +1573,7 @@
       user_id: userId,
       type,
       status,
-      title: title.slice(0, 240),
+      title: title.slice(0, MAX_TITLE_LENGTH),
       content,
       tag,
       due_date: dueDate,
@@ -1568,6 +1592,11 @@
     dom.importFileInput.value = '';
     if (!file || !state.user) return;
 
+    if (file.size > MAX_IMPORT_FILE_BYTES) {
+      showToast('Файл слишком большой (максимум 5 МБ)');
+      return;
+    }
+
     let parsed;
     try {
       const text = await file.text();
@@ -1585,6 +1614,11 @@
 
     if (!rawItems) {
       showToast('Файл не содержит список записей');
+      return;
+    }
+
+    if (rawItems.length > MAX_IMPORT_ITEMS) {
+      showToast(`Слишком много записей (максимум ${MAX_IMPORT_ITEMS})`);
       return;
     }
 
