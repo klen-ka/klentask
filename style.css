@@ -1,0 +1,98 @@
+/* Klentask — Bento Design System */
+
+:root {
+  --bg-page: #F1F3F5;
+  --bg-card: #FFFFFF;
+  --bg-subtle: #F5F6F8;
+  --accent-primary: #111111;
+  --accent-positive-bg: #DCFCE7;
+  --accent-positive-text: #15803D;
+  --accent-positive-dot: #22C55E;
+}
+
+html,
+body {
+  background-color: var(--bg-page);
+  font-family: 'Onest', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  overflow-x: hidden;
+  max-width: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Предотвращение автозума полей ввода в iOS Safari (< lg) */
+@media (max-width: 1023px) {
+  input,
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
+
+button,
+[role="button"] {
+  touch-action: manipulation;
+}
+
+/* Безопасные отступы для iPhone с вырезом и Home Indicator */
+.mobile-nav-safe {
+  bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
+.toast-safe {
+  bottom: calc(5.25rem + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 1024px) {
+  .toast-safe {
+    bottom: 1.5rem;
+  }
+}
+
+.workspace-safe {
+  padding-top: max(1.75rem, env(safe-area-inset-top));
+  padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 1024px) {
+  .workspace-safe {
+    padding-top: 2rem;
+    padding-bottom: 2rem;
+  }
+}
+
+/* Перенос длинных слов и ссылок внутри карточек без горизонтального скролла */
+.break-anywhere {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* Плавное появление тоста */
+#toast-banner.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* Скрытый скроллбар для горизонтальной ленты фильтров */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Строки списка с обрезкой до 2 строк */
+.line-clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.line-clamp-4 {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
