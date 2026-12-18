@@ -1,10 +1,10 @@
-/* Klentask — Bento Design System */
+/* Klentask — Minimal White & Dark Sheet Design System */
 
 :root {
-  --bg-page: #F1F3F5;
-  --bg-card: #FFFFFF;
-  --bg-subtle: #F5F6F8;
-  --accent-primary: #111111;
+  --bg-page: #FFFFFF;
+  --bg-section: #F5F6F8;
+  --bg-dark: #0B0B0D;
+  --bg-dark-card: #1C1C1F;
   --accent-positive-bg: #DCFCE7;
   --accent-positive-text: #15803D;
   --accent-positive-dot: #22C55E;
@@ -33,34 +33,26 @@ button,
   touch-action: manipulation;
 }
 
-/* Безопасные отступы для iPhone с вырезом и Home Indicator */
-.mobile-nav-safe {
-  bottom: max(1rem, env(safe-area-inset-bottom));
+/* Безопасные отступы для iPhone */
+.bottom-dock-safe {
+  bottom: max(12px, env(safe-area-inset-bottom));
 }
 
 .toast-safe {
   bottom: calc(5.25rem + env(safe-area-inset-bottom));
 }
 
-@media (min-width: 1024px) {
-  .toast-safe {
-    bottom: 1.5rem;
-  }
-}
-
 .workspace-safe {
-  padding-top: max(1.75rem, env(safe-area-inset-top));
-  padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
+  padding-top: max(1.5rem, env(safe-area-inset-top));
+  padding-bottom: calc(6.75rem + env(safe-area-inset-bottom));
 }
 
-@media (min-width: 1024px) {
-  .workspace-safe {
-    padding-top: 2rem;
-    padding-bottom: 2rem;
-  }
+/* Плавная анимация чёрной шторки */
+.sheet-transition {
+  transition: transform 0.34s cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-/* Перенос длинных слов и ссылок внутри карточек без горизонтального скролла */
+/* Перенос длинных слов и ссылок без горизонтального скролла */
 .break-anywhere {
   overflow-wrap: anywhere;
   word-break: break-word;
@@ -72,7 +64,7 @@ button,
   transform: translate(-50%, 0);
 }
 
-/* Скрытый скроллбар для горизонтальной ленты фильтров */
+/* Скрытый скроллбар */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
@@ -82,7 +74,7 @@ button,
   scrollbar-width: none;
 }
 
-/* Строки списка с обрезкой до 2 строк */
+/* Обрезка строк */
 .line-clamp-2 {
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -95,4 +87,29 @@ button,
   -webkit-line-clamp: 4;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+
+/* Волна записи голоса */
+.wave-bar {
+  transition: height 85ms ease-out, opacity 120ms ease-out;
+}
+
+@keyframes waveBreathe {
+  0%, 100% {
+    transform: scaleY(0.35);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 0.9;
+  }
+}
+
+.wave-bar.is-css-fallback {
+  animation: waveBreathe 1.1s ease-in-out infinite;
+}
+
+/* Поле даты в тёмной шторке */
+.dark-date-input {
+  color-scheme: dark;
 }
