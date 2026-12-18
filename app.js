@@ -16,15 +16,21 @@
   const MAX_VOICE_DURATION_MS = 5 * 60 * 1000;
   const WAVE_BAR_COUNT = 16;
 
-  const WEEKDAYS_SHORT_RU = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
-  const MONTHS_GENITIVE_RU = [
-    'января', 'февраля', 'марта', 'апреля', 'мая', 'июня',
-    'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря',
+  const MONTH_NAMES_CAPITALIZED_RU = [
+    'Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь',
+    'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь',
   ];
   const SHORT_MONTHS_RU = [
     'янв', 'фев', 'мар', 'апр', 'мая', 'июн',
     'июл', 'авг', 'сен', 'окт', 'ноя', 'дек',
   ];
+  const TAG_ICON_MAP = {
+    Работа: 'briefcase',
+    Семья: 'heart',
+    Личное: 'user',
+    Идеи: 'lightbulb',
+    Покупки: 'shopping-bag',
+  };
 
   const state = {
     user: null,
@@ -33,7 +39,10 @@
     lastMainTab: 'tasks',
     searchOpen: false,
     searchQuery: '',
-    selectedFilterTag: null, // null | one of ALLOWED_TAGS
+    selectedDateFilter: null, // null | 'YYYY-MM-DD'
+    calendarExpanded: false,
+    calendarYear: new Date().getFullYear(),
+    calendarMonth: new Date().getMonth(),
     archiveTypeFilter: 'all', // 'all' | 'task' | 'note'
     doneTodayExpanded: false,
     pendingArchiveClear: false,
@@ -106,16 +115,28 @@
     menuLogoutBtn: document.getElementById('menu-logout-btn'),
     importFileInput: document.getElementById('import-file-input'),
 
-    heroPill: document.getElementById('hero-pill'),
-    heroCount: document.getElementById('hero-count'),
-    heroSubtitle: document.getElementById('hero-subtitle'),
-
     searchWrap: document.getElementById('search-wrap'),
     searchInput: document.getElementById('search-input'),
     searchCloseBtn: document.getElementById('search-close-btn'),
-    tagFilterBtns: document.querySelectorAll('.tag-filter-btn'),
+
+    tasksCalendarCard: document.getElementById('tasks-calendar-card'),
+    calExpandBtn: document.getElementById('cal-expand-btn'),
+    calMonthTitle: document.getElementById('cal-month-title'),
+    calChevronWrap: document.getElementById('cal-chevron-wrap'),
+    calClearDateBtn: document.getElementById('cal-clear-date-btn'),
+    calMonthNav: document.getElementById('cal-month-nav'),
+    calPrevMonthBtn: document.getElementById('cal-prev-month-btn'),
+    calNextMonthBtn: document.getElementById('cal-next-month-btn'),
+    calDaysGrid: document.getElementById('cal-days-grid'),
+    calStripHandle: document.getElementById('cal-strip-handle'),
+
+    notesHeaderRow: document.getElementById('notes-header-row'),
+    notesCountPill: document.getElementById('notes-count-pill'),
 
     viewTasksNotes: document.getElementById('view-tasks-notes'),
+    itemsSectionHeading: document.getElementById('items-section-heading'),
+    itemsSectionTitle: document.getElementById('items-section-title'),
+    itemsSectionCount: document.getElementById('items-section-count'),
     itemsList: document.getElementById('items-list'),
     doneTodaySection: document.getElementById('done-today-section'),
     doneTodayToggle: document.getElementById('done-today-toggle'),
@@ -237,14 +258,6 @@
     const [y, m, d] = str.split('-').map(Number);
     const dt = new Date(y, m - 1, d);
     return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
-  }
-
-  function formatHeroTodayRu() {
-    const now = new Date();
-    const weekday = WEEKDAYS_SHORT_RU[now.getDay()];
-    const day = now.getDate();
-    const month = MONTHS_GENITIVE_RU[now.getMonth()];
-    return `${weekday}, ${day} ${month}`;
   }
 
   function formatDueDate(dateStr) {
@@ -482,7 +495,11 @@
     state.lastMainTab = 'tasks';
     state.searchOpen = false;
     state.searchQuery = '';
-    state.selectedFilterTag = null;
+    state.selectedDateFilter = null;
+    state.calendarExpanded = false;
+    const now = new Date();
+    state.calendarYear = now.getFullYear();
+    state.calendarMonth = now.getMonth();
     state.archiveTypeFilter = 'all';
     state.doneTodayExpanded = false;
     state.sheetPendingDelete = false;
@@ -492,6 +509,7 @@
 
     dom.searchInput.value = '';
     dom.loginPassword.value = '';
+    dom.calDaysGrid.innerHTML = '';
     dom.itemsList.innerHTML = '';
     dom.doneTodayList.innerHTML = '';
     dom.archiveList.innerHTML = '';
@@ -505,7 +523,7 @@
     state.user = user;
     showScreen('app');
     updateNavigationUI();
-    updateSearchAndFilterUI();
+    updateSearchUI();
 
     if (!alreadyLoaded) {
       await loadItems({ showSpinner: false });
@@ -635,7 +653,7 @@
     state.isSavingReview = false;
     state.isSubmittingManual = false;
 
-    setThemeColor('#FFFFFF');
+    setThemeColor('#F7F8FA');
     document.body.style.overflow = '';
 
     dom.darkSheet.classList.remove('translate-y-0');
@@ -1205,7 +1223,12 @@
 
     dom.manualTitleInput.value = item ? item.title : '';
     dom.manualContentInput.value = item ? (item.content || '') : '';
-    dom.manualDueDateInput.value = item && item.type === 'task' && item.due_date ? item.due_date : '';
+    const defaultNewDue = !item && state.manualType === 'task' && state.selectedDateFilter
+      ? state.selectedDateFilter
+      : '';
+    dom.manualDueDateInput.value = item && item.type === 'task' && item.due_date
+      ? item.due_date
+      : defaultNewDue;
     clearManualFormError();
 
     openSheet('manual');
@@ -1553,34 +1576,22 @@
 
     dom.bottomNavBtns.forEach((btn) => {
       const isActive = btn.dataset.navTab === state.activeTab;
-      const alignCls = btn.dataset.navTab === 'tasks' ? 'justify-self-start' : 'justify-self-end';
       btn.className = isActive
-        ? `bottom-nav-btn ${alignCls} h-11 px-4 rounded-full flex items-center justify-center gap-1.5 text-xs font-medium transition bg-[#1C1C1E] text-white`
-        : `bottom-nav-btn ${alignCls} h-11 px-4 rounded-full flex items-center justify-center gap-1.5 text-xs font-medium transition text-white/50 hover:text-white/85`;
+        ? 'bottom-nav-btn justify-self-center py-2 px-3 text-[15px] font-medium text-white transition whitespace-nowrap'
+        : 'bottom-nav-btn justify-self-center py-2 px-3 text-[15px] font-normal text-white/40 hover:text-white/70 transition whitespace-nowrap';
     });
   }
 
-  function updateSearchAndFilterUI() {
+  function updateSearchUI() {
     const shouldShowSearch = state.searchOpen || Boolean(state.searchQuery);
     dom.searchWrap.classList.toggle('hidden', !shouldShowSearch);
-
-    dom.tagFilterBtns.forEach((btn) => {
-      const tagVal = btn.dataset.filterTag || null;
-      const isActive = tagVal === state.selectedFilterTag;
-      btn.className = isActive
-        ? 'tag-filter-btn shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-medium transition bg-[#E5E7EB] text-neutral-900'
-        : 'tag-filter-btn shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-medium transition bg-[#F4F5F7]/70 text-neutral-500 hover:bg-[#F4F5F7] hover:text-neutral-800';
-    });
   }
 
   function hasActiveFilters() {
-    return Boolean(state.selectedFilterTag || state.searchQuery.trim());
+    return Boolean(state.searchQuery.trim() || (state.activeTab === 'tasks' && state.selectedDateFilter));
   }
 
-  function matchesFilters(item) {
-    if (state.selectedFilterTag && item.tag !== state.selectedFilterTag) {
-      return false;
-    }
+  function matchesSearchQuery(item) {
     const query = state.searchQuery.trim().toLowerCase();
     if (!query) return true;
     const title = (item.title || '').toLowerCase();
@@ -1591,9 +1602,11 @@
   function resetAllFilters() {
     state.searchQuery = '';
     state.searchOpen = false;
-    state.selectedFilterTag = null;
+    if (state.activeTab === 'tasks') {
+      state.selectedDateFilter = null;
+    }
     dom.searchInput.value = '';
-    updateSearchAndFilterUI();
+    updateSearchUI();
     renderActiveView();
   }
 
@@ -1609,105 +1622,233 @@
     renderActiveView();
   }
 
-  function updateHero({ newCount = 0, count = 0, subtitle = '', forceLabel = '' }) {
-    if (forceLabel) {
-      dom.heroPill.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#F4F5F7] text-neutral-500';
-      dom.heroPill.textContent = forceLabel;
-    } else if (newCount > 0) {
-      dom.heroPill.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#DCFCE7] text-[#15803D]';
-      dom.heroPill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-[#22C55E] shrink-0"></span><span>${newCount} ${pluralizeRu(newCount, 'новая из TG', 'новых из TG', 'новых из TG')}</span>`;
-    } else {
-      dom.heroPill.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#F4F5F7] text-neutral-500';
-      dom.heroPill.textContent = formatHeroTodayRu();
+  function toggleCalendarExpanded() {
+    const nextExpanded = !state.calendarExpanded;
+    state.calendarExpanded = nextExpanded;
+    if (nextExpanded) {
+      const anchor = state.selectedDateFilter
+        ? parseLocalDate(state.selectedDateFilter)
+        : new Date();
+      state.calendarYear = anchor.getFullYear();
+      state.calendarMonth = anchor.getMonth();
     }
-
-    dom.heroCount.textContent = String(count);
-    dom.heroSubtitle.textContent = subtitle;
+    renderTasksView();
+    refreshIcons();
   }
 
-  function renderSectionCard({ icon, label, contentHtml }) {
+  function shiftCalendarMonth(delta) {
+    const shifted = new Date(state.calendarYear, state.calendarMonth + delta, 1);
+    state.calendarYear = shifted.getFullYear();
+    state.calendarMonth = shifted.getMonth();
+    renderTasksView();
+    refreshIcons();
+  }
+
+  function renderCalendarDayCell(dateObj, { count = 0, isToday = false, isSelected = false, isOutsideMonth = false } = {}) {
+    const dateStr = toLocalDateStr(dateObj);
+    const dayNum = dateObj.getDate();
+
+    const cellClasses = isSelected
+      ? 'rounded-[13px] bg-[#1E222B] text-white h-[52px] flex flex-col items-center justify-between py-1.5 px-1 transition cursor-pointer min-w-0 active:scale-95'
+      : `rounded-[13px] bg-[#F4F5F7] hover:bg-[#EBEDF0] h-[52px] flex flex-col items-center justify-between py-1.5 px-1 transition cursor-pointer min-w-0 active:scale-95${isToday ? ' ring-1 ring-neutral-900/20' : ''}`;
+
+    const badgeHtml = count > 0
+      ? `<span class="bg-white rounded-full px-2 py-[1px] text-[11px] font-semibold text-[#2563EB] shadow-[0_1px_2px_rgba(0,0,0,0.06)] tabular-nums leading-tight">${count}</span>`
+      : '<span class="h-[15px]" aria-hidden="true"></span>';
+
+    const numClass = isSelected
+      ? 'text-[13px] font-medium text-white tabular-nums leading-none'
+      : `text-[13px] font-medium ${isOutsideMonth ? 'text-neutral-400' : 'text-neutral-700'} tabular-nums leading-none`;
+
+    const monthWord = MONTH_NAMES_CAPITALIZED_RU[dateObj.getMonth()].toLowerCase();
+    const ariaLabel = count > 0
+      ? `${dayNum} ${monthWord}, задач: ${count}`
+      : `${dayNum} ${monthWord}`;
+
     return `
-      <section class="bg-[#F4F5F7] rounded-[22px] p-4 min-w-0 max-w-full">
-        <div class="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-neutral-400 mb-2">
-          <i data-lucide="${escapeHtml(icon)}" class="w-3.5 h-3.5 shrink-0"></i>
-          <span>${escapeHtml(label)}</span>
-        </div>
-        <div class="min-w-0 max-w-full">${contentHtml}</div>
-      </section>
+      <button
+        type="button"
+        data-cal-day="${dateStr}"
+        class="${cellClasses}"
+        aria-pressed="${isSelected ? 'true' : 'false'}"
+        aria-label="${escapeHtml(ariaLabel)}"
+      >
+        ${badgeHtml}
+        <span class="${numClass}">${dayNum}</span>
+      </button>
     `;
   }
 
-  function renderRowMetaRight({ tag = null, dateLabel = '', isOverdue = false }) {
-    const parts = [];
-    if (tag) {
-      parts.push(
-        `<span class="px-2 py-0.5 rounded-full bg-black/[0.045] text-neutral-500 text-[11px] font-medium whitespace-nowrap">${escapeHtml(tag)}</span>`
+  function renderTasksCalendar(activeTasks) {
+    const todayStr = getTodayLocalStr();
+    const countByDate = new Map();
+    activeTasks.forEach((task) => {
+      if (task.due_date) {
+        countByDate.set(task.due_date, (countByDate.get(task.due_date) || 0) + 1);
+      }
+    });
+
+    dom.calClearDateBtn.classList.toggle('hidden', !state.selectedDateFilter);
+    dom.calMonthNav.classList.toggle('hidden', !state.calendarExpanded);
+    dom.calMonthNav.classList.toggle('flex', state.calendarExpanded);
+    dom.calExpandBtn.setAttribute('aria-expanded', state.calendarExpanded ? 'true' : 'false');
+    dom.calChevronWrap.style.transform = state.calendarExpanded ? 'rotate(180deg)' : 'rotate(0deg)';
+
+    if (!state.calendarExpanded) {
+      const anchor = state.selectedDateFilter
+        ? parseLocalDate(state.selectedDateFilter)
+        : new Date();
+      const anchorMonth = anchor.getMonth();
+      dom.calMonthTitle.textContent = `${MONTH_NAMES_CAPITALIZED_RU[anchorMonth]} ${anchor.getFullYear()}`;
+
+      const jsDay = anchor.getDay();
+      const mondayOffset = (jsDay + 6) % 7;
+      const monday = new Date(anchor.getFullYear(), anchorMonth, anchor.getDate() - mondayOffset);
+
+      const cells = [];
+      for (let i = 0; i < 7; i += 1) {
+        const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
+        const dateStr = toLocalDateStr(d);
+        cells.push(
+          renderCalendarDayCell(d, {
+            count: countByDate.get(dateStr) || 0,
+            isToday: dateStr === todayStr,
+            isSelected: dateStr === state.selectedDateFilter,
+            isOutsideMonth: d.getMonth() !== anchorMonth,
+          })
+        );
+      }
+      dom.calDaysGrid.innerHTML = cells.join('');
+      return;
+    }
+
+    const year = state.calendarYear;
+    const month = state.calendarMonth;
+    dom.calMonthTitle.textContent = `${MONTH_NAMES_CAPITALIZED_RU[month]} ${year}`;
+
+    const firstDay = new Date(year, month, 1);
+    const leadingEmptyCount = (firstDay.getDay() + 6) % 7;
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+    const cells = [];
+    for (let i = 0; i < leadingEmptyCount; i += 1) {
+      cells.push('<div class="h-[52px]" aria-hidden="true"></div>');
+    }
+    for (let day = 1; day <= daysInMonth; day += 1) {
+      const d = new Date(year, month, day);
+      const dateStr = toLocalDateStr(d);
+      cells.push(
+        renderCalendarDayCell(d, {
+          count: countByDate.get(dateStr) || 0,
+          isToday: dateStr === todayStr,
+          isSelected: dateStr === state.selectedDateFilter,
+          isOutsideMonth: false,
+        })
       );
     }
-    if (dateLabel) {
-      const dateCls = isOverdue
-        ? 'text-xs font-medium text-rose-500 tabular-nums whitespace-nowrap'
-        : 'text-xs font-normal text-neutral-400 tabular-nums whitespace-nowrap';
-      parts.push(`<span class="${dateCls}">${escapeHtml(dateLabel)}</span>`);
+    dom.calDaysGrid.innerHTML = cells.join('');
+  }
+
+  function getItemIconName(item) {
+    if (item.tag && TAG_ICON_MAP[item.tag]) {
+      return TAG_ICON_MAP[item.tag];
     }
-    if (parts.length === 0) return '';
-    return `<div class="shrink-0 flex items-center justify-end flex-wrap gap-1.5 pt-0.5 max-w-[44%]">${parts.join('')}</div>`;
+    return item.type === 'note' ? 'file-text' : 'check';
+  }
+
+  function renderCategoryCircle(item, { muted = false } = {}) {
+    const iconName = getItemIconName(item);
+    const circleCls = muted
+      ? 'w-11 h-11 rounded-full bg-[#F4F5F7] text-neutral-400 shrink-0 flex items-center justify-center relative'
+      : 'w-11 h-11 rounded-full bg-[#1C1C1E] text-white shrink-0 flex items-center justify-center relative';
+    const newDotHtml = item.is_new && !muted
+      ? '<span class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#22C55E] ring-2 ring-white" aria-label="Новое из Telegram"></span>'
+      : '';
+
+    return `
+      <div class="${circleCls}">
+        <i data-lucide="${escapeHtml(iconName)}" class="w-[18px] h-[18px]"></i>
+        ${newDotHtml}
+      </div>
+    `;
+  }
+
+  function renderWhiteEmptyCard(contentHtml) {
+    return `
+      <div class="bg-white rounded-[20px] px-5 py-8 border border-black/[0.03] shadow-[0_1px_3px_rgba(0,0,0,0.02)] text-center min-w-0 max-w-full">
+        ${contentHtml}
+      </div>
+    `;
   }
 
   function renderTaskRow(task, { isDone = false } = {}) {
     const id = escapeHtml(task.id);
-    const hasContent = Boolean(task.content && task.content.trim());
+    const trimmedContent = (task.content || '').trim();
 
     if (isDone) {
       return `
-        <article data-action="edit" data-id="${id}" class="flex items-start gap-3 py-3 first:pt-1.5 last:pb-0.5 border-b border-black/[0.05] last:border-b-0 cursor-pointer active:opacity-70 transition min-w-0 max-w-full">
-          <button
-            type="button"
-            data-action="toggle-done"
-            data-id="${id}"
-            class="mt-0.5 w-5 h-5 rounded-full bg-[#DCFCE7] text-[#15803D] flex items-center justify-center shrink-0 hover:opacity-80 transition"
-            title="Вернуть в активные"
-            aria-label="Вернуть задачу в активные"
-          >
-            <i data-lucide="check" class="w-3 h-3"></i>
-          </button>
+        <article data-action="edit" data-id="${id}" class="bg-white rounded-[20px] px-4 py-3.5 border border-black/[0.03] shadow-[0_1px_3px_rgba(0,0,0,0.02)] flex items-center gap-3.5 cursor-pointer active:scale-[0.99] transition min-w-0 max-w-full opacity-75">
+          ${renderCategoryCircle(task, { muted: true })}
           <div class="flex-1 min-w-0">
-            <p class="text-sm font-normal text-neutral-400 line-through break-anywhere">${escapeHtml(task.title)}</p>
+            <p class="text-[15px] font-normal text-neutral-400 line-through leading-snug break-anywhere">${escapeHtml(task.title)}</p>
+          </div>
+          <div class="shrink-0 flex items-center gap-2.5">
+            <button
+              type="button"
+              data-action="toggle-done"
+              data-id="${id}"
+              class="w-6 h-6 rounded-full bg-[#DCFCE7] text-[#15803D] flex items-center justify-center shrink-0 hover:opacity-80 transition"
+              title="Вернуть в активные"
+              aria-label="Вернуть задачу в активные"
+            >
+              <i data-lucide="check" class="w-3.5 h-3.5"></i>
+            </button>
           </div>
         </article>
       `;
     }
 
-    const newDotHtml = task.is_new
-      ? '<span class="inline-block w-1.5 h-1.5 rounded-full bg-[#22C55E] mr-1.5 align-middle -translate-y-[1px]" aria-label="Новое из Telegram"></span>'
-      : '';
     const pinHtml = task.is_pinned
       ? '<i data-lucide="pin" class="inline w-3 h-3 text-neutral-400 mr-1 -translate-y-[1px]" aria-label="Закреплено"></i>'
       : '';
     const due = task.due_date ? formatDueDate(task.due_date) : null;
-    const rightMetaHtml = renderRowMetaRight({
-      tag: task.tag,
-      dateLabel: due ? due.label : '',
-      isOverdue: Boolean(due?.isOverdue),
-    });
+
+    const subtitleParts = [];
+    if (trimmedContent) {
+      subtitleParts.push(`<span class="truncate min-w-0">${escapeHtml(trimmedContent)}</span>`);
+    }
+    if (due) {
+      if (trimmedContent) {
+        subtitleParts.push('<span class="shrink-0 text-neutral-300">·</span>');
+      }
+      const dueCls = due.isOverdue
+        ? 'shrink-0 tabular-nums text-rose-500 font-medium'
+        : 'shrink-0 tabular-nums';
+      subtitleParts.push(`<span class="${dueCls}">${escapeHtml(due.label)}</span>`);
+    }
+    const subtitleHtml = subtitleParts.length > 0
+      ? `<div class="text-xs font-normal text-neutral-400 mt-0.5 flex items-center gap-1.5 min-w-0">${subtitleParts.join('')}</div>`
+      : '';
 
     return `
-      <article data-action="edit" data-id="${id}" class="flex items-start gap-3 py-3 first:pt-1.5 last:pb-0.5 border-b border-black/[0.05] last:border-b-0 cursor-pointer active:opacity-70 transition min-w-0 max-w-full">
-        <button
-          type="button"
-          data-action="toggle-done"
-          data-id="${id}"
-          class="mt-0.5 w-5 h-5 rounded-full border-[1.5px] border-neutral-300 bg-white/80 hover:border-neutral-900 flex items-center justify-center shrink-0 transition"
-          title="Отметить выполненной"
-          aria-label="Выполнить задачу"
-        ></button>
+      <article data-action="edit" data-id="${id}" class="bg-white rounded-[20px] px-4 py-3.5 border border-black/[0.03] shadow-[0_1px_3px_rgba(0,0,0,0.02)] flex items-center gap-3.5 cursor-pointer active:scale-[0.99] transition min-w-0 max-w-full">
+        ${renderCategoryCircle(task)}
 
         <div class="flex-1 min-w-0">
-          <p class="text-sm font-medium text-neutral-900 leading-snug break-anywhere">${newDotHtml}${pinHtml}${escapeHtml(task.title)}</p>
-          ${hasContent ? `<p class="text-xs font-normal text-neutral-500 mt-0.5 line-clamp-1 leading-snug break-anywhere">${escapeHtml(task.content)}</p>` : ''}
+          <p class="text-[15px] font-medium text-neutral-900 leading-snug break-anywhere">${pinHtml}${escapeHtml(task.title)}</p>
+          ${subtitleHtml}
         </div>
 
-        ${rightMetaHtml}
+        <div class="shrink-0 flex items-center gap-2.5">
+          <button
+            type="button"
+            data-action="toggle-done"
+            data-id="${id}"
+            class="w-6 h-6 rounded-full border-2 border-neutral-200 hover:border-neutral-900 bg-white flex items-center justify-center shrink-0 transition"
+            title="Отметить выполненной"
+            aria-label="Выполнить задачу"
+          ></button>
+        </div>
       </article>
     `;
   }
@@ -1715,25 +1856,37 @@
   function renderNoteRow(note) {
     const id = escapeHtml(note.id);
     const content = (note.content || '').trim();
-    const newDotHtml = note.is_new
-      ? '<span class="inline-block w-1.5 h-1.5 rounded-full bg-[#22C55E] mr-1.5 align-middle -translate-y-[1px]" aria-label="Новое из Telegram"></span>'
-      : '';
     const pinHtml = note.is_pinned
       ? '<i data-lucide="pin" class="inline w-3 h-3 text-neutral-400 mr-1 -translate-y-[1px]" aria-label="Закреплено"></i>'
       : '';
-    const rightMetaHtml = renderRowMetaRight({
-      tag: note.tag,
-      dateLabel: note.created_at ? formatCreatedDate(note.created_at) : '',
-    });
+    const dateLabel = note.created_at ? formatCreatedDate(note.created_at) : '';
+
+    const subtitleParts = [];
+    if (content) {
+      subtitleParts.push(`<span class="truncate min-w-0">${escapeHtml(content)}</span>`);
+    }
+    if (dateLabel) {
+      if (content) {
+        subtitleParts.push('<span class="shrink-0 text-neutral-300">·</span>');
+      }
+      subtitleParts.push(`<span class="shrink-0 tabular-nums">${escapeHtml(dateLabel)}</span>`);
+    }
+    const subtitleHtml = subtitleParts.length > 0
+      ? `<div class="text-xs font-normal text-neutral-400 mt-0.5 flex items-center gap-1.5 min-w-0">${subtitleParts.join('')}</div>`
+      : '';
 
     return `
-      <article data-action="edit" data-id="${id}" class="flex items-start justify-between gap-3 py-3 first:pt-1.5 last:pb-0.5 border-b border-black/[0.05] last:border-b-0 cursor-pointer active:opacity-70 transition min-w-0 max-w-full">
+      <article data-action="edit" data-id="${id}" class="bg-white rounded-[20px] px-4 py-3.5 border border-black/[0.03] shadow-[0_1px_3px_rgba(0,0,0,0.02)] flex items-center gap-3.5 cursor-pointer active:scale-[0.99] transition min-w-0 max-w-full">
+        ${renderCategoryCircle(note)}
+
         <div class="flex-1 min-w-0">
-          <h3 class="text-sm font-medium text-neutral-900 leading-snug break-anywhere">${newDotHtml}${pinHtml}${escapeHtml(note.title)}</h3>
-          ${content ? `<p class="text-xs font-normal text-neutral-500 mt-0.5 line-clamp-2 leading-relaxed break-anywhere">${escapeHtml(content)}</p>` : ''}
+          <h3 class="text-[15px] font-medium text-neutral-900 leading-snug break-anywhere">${pinHtml}${escapeHtml(note.title)}</h3>
+          ${subtitleHtml}
         </div>
 
-        ${rightMetaHtml}
+        <div class="shrink-0 flex items-center gap-2.5">
+          <i data-lucide="chevron-right" class="w-4 h-4 text-neutral-300"></i>
+        </div>
       </article>
     `;
   }
@@ -1742,132 +1895,126 @@
     const id = escapeHtml(item.id);
     const content = (item.content || '').trim();
     const typeLabel = item.type === 'task' ? 'Задача' : 'Заметка';
-    const newDotHtml = item.is_new
-      ? '<span class="inline-block w-1.5 h-1.5 rounded-full bg-[#22C55E] mr-1.5 align-middle -translate-y-[1px]" aria-label="Новое из Telegram"></span>'
-      : '';
     const dateLabel = item.created_at ? formatCreatedDate(item.created_at) : '';
 
+    const subtitleParts = [`<span class="shrink-0">${typeLabel}</span>`];
+    if (content) {
+      subtitleParts.push('<span class="shrink-0 text-neutral-300">·</span>');
+      subtitleParts.push(`<span class="truncate min-w-0">${escapeHtml(content)}</span>`);
+    }
+    if (dateLabel) {
+      subtitleParts.push('<span class="shrink-0 text-neutral-300">·</span>');
+      subtitleParts.push(`<span class="shrink-0 tabular-nums">${escapeHtml(dateLabel)}</span>`);
+    }
+
     return `
-      <article data-action="edit" data-id="${id}" class="flex items-start justify-between gap-3 py-3 first:pt-1.5 last:pb-0.5 border-b border-black/[0.05] last:border-b-0 cursor-pointer active:opacity-70 transition min-w-0 max-w-full">
+      <article data-action="edit" data-id="${id}" class="bg-white rounded-[20px] px-4 py-3.5 border border-black/[0.03] shadow-[0_1px_3px_rgba(0,0,0,0.02)] flex items-center gap-3.5 cursor-pointer active:scale-[0.99] transition min-w-0 max-w-full">
+        ${renderCategoryCircle(item)}
+
         <div class="flex-1 min-w-0">
-          <div class="flex items-center gap-1.5 mb-0.5">
-            <span class="text-[11px] font-medium text-neutral-400">${typeLabel}</span>
-            ${item.tag ? `<span class="text-[11px] font-normal text-neutral-400">· ${escapeHtml(item.tag)}</span>` : ''}
-            ${dateLabel ? `<span class="text-[11px] font-normal text-neutral-400 tabular-nums">· ${escapeHtml(dateLabel)}</span>` : ''}
+          <h3 class="text-[15px] font-medium text-neutral-900 leading-snug break-anywhere">${escapeHtml(item.title)}</h3>
+          <div class="text-xs font-normal text-neutral-400 mt-0.5 flex items-center gap-1.5 min-w-0">
+            ${subtitleParts.join('')}
           </div>
-          <h3 class="text-sm font-medium text-neutral-900 leading-snug break-anywhere">${newDotHtml}${escapeHtml(item.title)}</h3>
-          ${content ? `<p class="text-xs font-normal text-neutral-500 mt-0.5 line-clamp-1 leading-snug break-anywhere">${escapeHtml(content)}</p>` : ''}
         </div>
 
-        <button
-          type="button"
-          data-action="restore"
-          data-id="${id}"
-          class="mt-0.5 w-8 h-8 rounded-full text-neutral-400 hover:text-neutral-900 hover:bg-black/[0.05] flex items-center justify-center transition shrink-0"
-          title="Восстановить в активные"
-          aria-label="Восстановить в активные"
-        >
-          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
-        </button>
+        <div class="shrink-0 flex items-center gap-2">
+          <button
+            type="button"
+            data-action="restore"
+            data-id="${id}"
+            class="w-8 h-8 rounded-full bg-[#F4F5F7] text-neutral-600 hover:bg-[#E5E7EB] hover:text-neutral-900 flex items-center justify-center transition shrink-0"
+            title="Восстановить в активные"
+            aria-label="Восстановить в активные"
+          >
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          </button>
+          <i data-lucide="chevron-right" class="w-4 h-4 text-neutral-300"></i>
+        </div>
       </article>
     `;
   }
 
   function renderFilteredEmptyState() {
-    return `
-      <div class="py-8 text-center">
-        <p class="text-sm font-medium text-neutral-900">Ничего не найдено</p>
-        <p class="text-xs font-normal text-neutral-500 mt-1">Попробуйте изменить запрос или сбросить фильтр</p>
-        <button type="button" data-action="reset-filters" class="mt-3 px-4 py-1.5 rounded-full bg-white hover:bg-neutral-100 text-xs font-medium text-neutral-800 transition">
-          Сбросить фильтры
-        </button>
-      </div>
-    `;
+    return renderWhiteEmptyCard(`
+      <p class="text-sm font-medium text-neutral-900">Ничего не найдено</p>
+      <p class="text-xs font-normal text-neutral-400 mt-1">Попробуйте изменить запрос или сбросить фильтр</p>
+      <button type="button" data-action="reset-filters" class="mt-3 px-4 py-1.5 rounded-full bg-[#F4F5F7] hover:bg-[#E5E7EB] text-xs font-medium text-neutral-800 transition">
+        Сбросить фильтры
+      </button>
+    `);
   }
 
   function renderTasksView() {
     const todayStr = getTodayLocalStr();
     const startOfToday = getStartOfTodayLocal();
 
+    dom.tasksCalendarCard.classList.remove('hidden');
+    dom.notesHeaderRow.classList.add('hidden');
+    dom.itemsSectionHeading.classList.remove('hidden');
+
     const activeTasks = sortActiveTasks(
       state.items.filter((i) => i.type === 'task' && i.status === 'active')
     );
-    const filteredActiveTasks = activeTasks.filter(matchesFilters);
 
-    const allDoneTodayTasks = state.items
-      .filter((i) => {
-        if (i.type !== 'task' || i.status !== 'done') return false;
-        const doneDate = new Date(i.done_at || i.updated_at || i.created_at);
-        return doneDate >= startOfToday;
-      })
-      .sort((a, b) => (b.done_at || b.updated_at || '').localeCompare(a.done_at || a.updated_at || ''));
-    const doneTodayTasks = allDoneTodayTasks.filter(matchesFilters);
+    renderTasksCalendar(activeTasks);
 
-    const dueTodayOrOverdueCount = activeTasks.filter(
-      (t) => t.due_date && t.due_date <= todayStr
-    ).length;
-    const newTasksCount = activeTasks.filter((t) => t.is_new).length;
+    const dateScopedTasks = state.selectedDateFilter
+      ? activeTasks.filter((t) => t.due_date === state.selectedDateFilter)
+      : activeTasks;
+    const filteredActiveTasks = dateScopedTasks.filter(matchesSearchQuery);
 
-    const baseSubtitle = pluralizeRu(
-      activeTasks.length,
-      'активная задача',
-      'активные задачи',
-      'активных задач'
-    );
-    const subtitle = dueTodayOrOverdueCount > 0
-      ? `${baseSubtitle} · ${dueTodayOrOverdueCount} на сегодня`
-      : baseSubtitle;
-
-    updateHero({
-      newCount: newTasksCount,
-      count: activeTasks.length,
-      subtitle,
-    });
-
-    if (activeTasks.length === 0) {
-      dom.itemsList.innerHTML = renderSectionCard({
-        icon: 'check-square',
-        label: 'Задачи',
-        contentHtml: `
-          <div class="py-8 text-center">
-            <p class="text-sm font-medium text-neutral-900">Нет активных задач</p>
-            <p class="text-xs font-normal text-neutral-500 mt-1">Нажмите на микрофон внизу или «+» сверху</p>
-          </div>
-        `,
-      });
-    } else if (filteredActiveTasks.length === 0) {
-      dom.itemsList.innerHTML = renderSectionCard({
-        icon: 'check-square',
-        label: 'Задачи',
-        contentHtml: renderFilteredEmptyState(),
-      });
+    if (state.selectedDateFilter) {
+      if (state.selectedDateFilter === todayStr) {
+        dom.itemsSectionTitle.textContent = 'Задачи на сегодня';
+      } else {
+        const dueLabel = formatDueDate(state.selectedDateFilter)?.label || state.selectedDateFilter;
+        dom.itemsSectionTitle.textContent = `Задачи · ${dueLabel}`;
+      }
+    } else if (state.searchQuery.trim()) {
+      dom.itemsSectionTitle.textContent = 'Найденные задачи';
     } else {
-      const todayTasks = filteredActiveTasks.filter((t) => t.due_date && t.due_date <= todayStr);
-      const otherTasks = filteredActiveTasks.filter((t) => !t.due_date || t.due_date > todayStr);
-      const sections = [];
-
-      if (todayTasks.length > 0) {
-        sections.push(
-          renderSectionCard({
-            icon: 'calendar',
-            label: 'Сегодня',
-            contentHtml: todayTasks.map((t) => renderTaskRow(t)).join(''),
-          })
-        );
-      }
-
-      if (otherTasks.length > 0) {
-        sections.push(
-          renderSectionCard({
-            icon: 'check-square',
-            label: 'Все задачи',
-            contentHtml: otherTasks.map((t) => renderTaskRow(t)).join(''),
-          })
-        );
-      }
-
-      dom.itemsList.innerHTML = sections.join('');
+      dom.itemsSectionTitle.textContent = 'Все задачи';
     }
+    dom.itemsSectionCount.textContent = String(filteredActiveTasks.length);
+
+    if (activeTasks.length === 0 && !state.selectedDateFilter) {
+      dom.itemsList.innerHTML = renderWhiteEmptyCard(`
+        <p class="text-sm font-medium text-neutral-900">Нет активных задач</p>
+        <p class="text-xs font-normal text-neutral-400 mt-1">Нажмите на микрофон внизу или «+» сверху</p>
+      `);
+    } else if (filteredActiveTasks.length === 0) {
+      if (state.selectedDateFilter && !state.searchQuery.trim()) {
+        dom.itemsList.innerHTML = renderWhiteEmptyCard(`
+          <p class="text-sm font-medium text-neutral-900">На этот день задач нет</p>
+          <p class="text-xs font-normal text-neutral-400 mt-1">Добавьте задачу на выбранную дату или вернитесь ко всем</p>
+          <div class="mt-3 flex items-center justify-center gap-2">
+            <button type="button" data-action="reset-filters" class="px-4 py-1.5 rounded-full bg-[#F4F5F7] hover:bg-[#E5E7EB] text-xs font-medium text-neutral-800 transition">
+              Показать все
+            </button>
+            <button type="button" data-action="quick-add-date" class="px-4 py-1.5 rounded-full bg-neutral-900 hover:bg-neutral-800 text-xs font-medium text-white transition">
+              Добавить
+            </button>
+          </div>
+        `);
+      } else {
+        dom.itemsList.innerHTML = renderFilteredEmptyState();
+      }
+    } else {
+      dom.itemsList.innerHTML = filteredActiveTasks.map((t) => renderTaskRow(t)).join('');
+    }
+
+    const showDoneToday = !state.selectedDateFilter || state.selectedDateFilter === todayStr;
+    const allDoneTodayTasks = showDoneToday
+      ? state.items
+          .filter((i) => {
+            if (i.type !== 'task' || i.status !== 'done') return false;
+            const doneDate = new Date(i.done_at || i.updated_at || i.created_at);
+            return doneDate >= startOfToday;
+          })
+          .sort((a, b) => (b.done_at || b.updated_at || '').localeCompare(a.done_at || a.updated_at || ''))
+      : [];
+    const doneTodayTasks = allDoneTodayTasks.filter(matchesSearchQuery);
 
     if (doneTodayTasks.length > 0) {
       dom.doneTodaySection.classList.remove('hidden');
@@ -1884,59 +2031,38 @@
   }
 
   function renderNotesView() {
-    const activeNotes = sortActiveNotes(
-      state.items.filter((i) => i.type === 'note' && i.status === 'active')
-    );
-    const filteredNotes = activeNotes.filter(matchesFilters);
-    const pinnedCount = activeNotes.filter((n) => n.is_pinned).length;
-    const newNotesCount = activeNotes.filter((n) => n.is_new).length;
-
-    const baseSubtitle = pluralizeRu(
-      activeNotes.length,
-      'заметка',
-      'заметки',
-      'заметок'
-    );
-    const subtitle = pinnedCount > 0
-      ? `${baseSubtitle} · ${pinnedCount} закреплено`
-      : baseSubtitle;
-
-    updateHero({
-      newCount: newNotesCount,
-      count: activeNotes.length,
-      subtitle,
-    });
-
+    dom.tasksCalendarCard.classList.add('hidden');
+    dom.notesHeaderRow.classList.remove('hidden');
+    dom.itemsSectionHeading.classList.add('hidden');
     dom.doneTodaySection.classList.add('hidden');
     dom.doneTodayList.innerHTML = '';
 
+    const activeNotes = sortActiveNotes(
+      state.items.filter((i) => i.type === 'note' && i.status === 'active')
+    );
+    const filteredNotes = activeNotes.filter(matchesSearchQuery);
+
+    dom.notesCountPill.textContent = state.searchQuery.trim()
+      ? `${filteredNotes.length} из ${activeNotes.length}`
+      : String(activeNotes.length);
+
     if (activeNotes.length === 0) {
-      dom.itemsList.innerHTML = renderSectionCard({
-        icon: 'sticky-note',
-        label: 'Заметки',
-        contentHtml: `
-          <div class="py-8 text-center">
-            <p class="text-sm font-medium text-neutral-900">Заметок пока нет</p>
-            <p class="text-xs font-normal text-neutral-500 mt-1">Надиктуйте мысль или нажмите «+» сверху</p>
-          </div>
-        `,
-      });
+      dom.itemsList.innerHTML = renderWhiteEmptyCard(`
+        <p class="text-sm font-medium text-neutral-900">Заметок пока нет</p>
+        <p class="text-xs font-normal text-neutral-400 mt-1">Надиктуйте мысль или нажмите «+» сверху</p>
+      `);
     } else if (filteredNotes.length === 0) {
-      dom.itemsList.innerHTML = renderSectionCard({
-        icon: 'sticky-note',
-        label: 'Заметки',
-        contentHtml: renderFilteredEmptyState(),
-      });
+      dom.itemsList.innerHTML = renderFilteredEmptyState();
     } else {
-      dom.itemsList.innerHTML = renderSectionCard({
-        icon: 'sticky-note',
-        label: 'Заметки',
-        contentHtml: filteredNotes.map((n) => renderNoteRow(n)).join(''),
-      });
+      dom.itemsList.innerHTML = filteredNotes.map((n) => renderNoteRow(n)).join('');
     }
   }
 
   function renderArchiveView() {
+    dom.tasksCalendarCard.classList.add('hidden');
+    dom.notesHeaderRow.classList.add('hidden');
+    dom.itemsSectionHeading.classList.add('hidden');
+
     dom.archiveTypeBtns.forEach((btn) => {
       const isActive = btn.dataset.archiveType === state.archiveTypeFilter;
       btn.className = isActive
@@ -1956,15 +2082,9 @@
       ? allArchived
       : allArchived.filter((i) => i.type === state.archiveTypeFilter);
 
-    const filtered = byType.filter(matchesFilters);
+    const filtered = byType.filter(matchesSearchQuery);
 
-    updateHero({
-      forceLabel: 'Архив',
-      count: allArchived.length,
-      subtitle: `${pluralizeRu(allArchived.length, 'запись', 'записи', 'записей')} в архиве`,
-    });
-
-    dom.archiveCountPill.textContent = hasActiveFilters() || state.archiveTypeFilter !== 'all'
+    dom.archiveCountPill.textContent = state.searchQuery.trim() || state.archiveTypeFilter !== 'all'
       ? `${filtered.length} из ${allArchived.length}`
       : String(allArchived.length);
 
@@ -1989,12 +2109,10 @@
     }
 
     if (allArchived.length === 0) {
-      dom.archiveList.innerHTML = `
-        <div class="py-8 text-center">
-          <p class="text-sm font-medium text-neutral-900">Архив пуст</p>
-          <p class="text-xs font-normal text-neutral-500 mt-1">Завершённые за прошлые дни задачи и архивные заметки появятся здесь</p>
-        </div>
-      `;
+      dom.archiveList.innerHTML = renderWhiteEmptyCard(`
+        <p class="text-sm font-medium text-neutral-900">Архив пуст</p>
+        <p class="text-xs font-normal text-neutral-400 mt-1">Завершённые за прошлые дни задачи и архивные заметки появятся здесь</p>
+      `);
     } else if (filtered.length === 0) {
       dom.archiveList.innerHTML = renderFilteredEmptyState();
     } else {
@@ -2235,7 +2353,7 @@
     dom.menuSearchBtn.addEventListener('click', () => {
       closeHeaderMenu();
       state.searchOpen = true;
-      updateSearchAndFilterUI();
+      updateSearchUI();
       setTimeout(() => dom.searchInput.focus(), 40);
     });
 
@@ -2253,10 +2371,10 @@
     dom.menuLogoutBtn.addEventListener('click', handleLogout);
     dom.importFileInput.addEventListener('change', handleImportFileChange);
 
-    // Поиск и теги
+    // Поиск и календарь
     dom.searchInput.addEventListener('input', () => {
       state.searchQuery = dom.searchInput.value;
-      updateSearchAndFilterUI();
+      updateSearchUI();
       renderActiveView();
     });
 
@@ -2264,16 +2382,29 @@
       state.searchQuery = '';
       state.searchOpen = false;
       dom.searchInput.value = '';
-      updateSearchAndFilterUI();
+      updateSearchUI();
       renderActiveView();
     });
 
-    dom.tagFilterBtns.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        state.selectedFilterTag = btn.dataset.filterTag || null;
-        updateSearchAndFilterUI();
-        renderActiveView();
-      });
+    dom.calExpandBtn.addEventListener('click', toggleCalendarExpanded);
+    dom.calStripHandle.addEventListener('click', toggleCalendarExpanded);
+
+    dom.calPrevMonthBtn.addEventListener('click', () => shiftCalendarMonth(-1));
+    dom.calNextMonthBtn.addEventListener('click', () => shiftCalendarMonth(1));
+
+    dom.calClearDateBtn.addEventListener('click', () => {
+      state.selectedDateFilter = null;
+      renderActiveView();
+    });
+
+    dom.calDaysGrid.addEventListener('click', (e) => {
+      const dayBtn = e.target.closest('[data-cal-day]');
+      if (!dayBtn) return;
+      const dateStr = dayBtn.dataset.calDay;
+      if (!isValidDateString(dateStr)) return;
+
+      state.selectedDateFilter = state.selectedDateFilter === dateStr ? null : dateStr;
+      renderActiveView();
     });
 
     // Нижняя чёрная панель (3 кнопки)
@@ -2520,9 +2651,14 @@
     const handleListClick = (e) => {
       const actionBtn = e.target.closest('[data-action]');
       if (!actionBtn) return;
+      e.stopPropagation();
       const { action, id } = actionBtn.dataset;
       if (action === 'reset-filters') {
         resetAllFilters();
+        return;
+      }
+      if (action === 'quick-add-date') {
+        openManualSheet({ defaultType: 'task' });
         return;
       }
       if (action && id) {

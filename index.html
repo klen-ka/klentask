@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Klentask">
-  <meta id="meta-theme-color" name="theme-color" content="#FFFFFF">
+  <meta id="meta-theme-color" name="theme-color" content="#F7F8FA">
   <title>Klentask</title>
 
   <link rel="manifest" href="./manifest.json">
@@ -34,8 +34,8 @@
 
   <!-- Экран проверки сессии -->
   <section id="auth-loading-screen">
-    <div class="min-h-screen flex items-center justify-center p-6 bg-white">
-      <div class="bg-[#F5F6F8] rounded-[20px] p-5 flex items-center gap-3.5">
+    <div class="min-h-screen flex items-center justify-center p-6 bg-[#F7F8FA]">
+      <div class="bg-white rounded-[20px] p-5 border border-black/[0.04] shadow-[0_1px_3px_rgba(0,0,0,0.02)] flex items-center gap-3.5">
         <div class="w-9 h-9 rounded-xl bg-neutral-900 flex items-center justify-center shrink-0">
           <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path d="M7 12.5L10.2 15.7L17.2 8.5" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
@@ -54,8 +54,8 @@
 
   <!-- Экран входа -->
   <section id="auth-login-screen" class="hidden">
-    <div class="min-h-screen flex items-center justify-center p-6 bg-white">
-      <div class="w-full max-w-[380px] bg-[#F5F6F8] rounded-[24px] p-6">
+    <div class="min-h-screen flex items-center justify-center p-6 bg-[#F7F8FA]">
+      <div class="w-full max-w-[380px] bg-white rounded-[24px] p-6 border border-black/[0.04] shadow-[0_1px_3px_rgba(0,0,0,0.02)]">
         <div class="flex items-center gap-3 mb-6">
           <div class="w-10 h-10 rounded-[14px] bg-neutral-900 flex items-center justify-center shrink-0">
             <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -71,7 +71,7 @@
         <form id="login-form" class="space-y-2.5" novalidate>
           <div>
             <label for="login-email" class="block text-xs font-medium text-neutral-500 mb-1.5 px-1">Email</label>
-            <div class="bg-white rounded-[14px] px-3.5 py-2.5 border border-black/[0.04] focus-within:ring-2 focus-within:ring-neutral-900/15 transition">
+            <div class="bg-[#F4F5F7] rounded-[14px] px-3.5 py-2.5 border border-transparent focus-within:bg-white focus-within:border-black/[0.08] focus-within:ring-2 focus-within:ring-neutral-900/15 transition">
               <input
                 id="login-email"
                 type="email"
@@ -85,7 +85,7 @@
 
           <div>
             <label for="login-password" class="block text-xs font-medium text-neutral-500 mb-1.5 px-1">Пароль</label>
-            <div class="bg-white rounded-[14px] px-3.5 py-2.5 border border-black/[0.04] focus-within:ring-2 focus-within:ring-neutral-900/15 transition">
+            <div class="bg-[#F4F5F7] rounded-[14px] px-3.5 py-2.5 border border-transparent focus-within:bg-white focus-within:border-black/[0.08] focus-within:ring-2 focus-within:ring-neutral-900/15 transition">
               <input
                 id="login-password"
                 type="password"
@@ -116,43 +116,43 @@
   <!-- Основная оболочка PWA -->
   <div id="app-shell" class="hidden">
     <div class="w-full max-w-[540px] mx-auto h-[100dvh] flex flex-col bg-black overflow-hidden relative">
-      <main id="main-sheet" class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden no-scrollbar bg-white rounded-b-[32px] main-sheet-scroll">
-        <div class="px-5 pt-[max(16px,env(safe-area-inset-top))] sm:pt-5 pb-7 min-w-0 max-w-full">
+      <main id="main-sheet" class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden no-scrollbar bg-[#F7F8FA] rounded-b-[32px] main-sheet-scroll">
+        <div class="px-4 sm:px-5 pt-[max(14px,env(safe-area-inset-top))] sm:pt-5 pb-6 min-w-0 max-w-full">
 
           <!-- Минимальная верхняя панель -->
-          <header id="workspace-header" class="flex items-center justify-between gap-3 min-w-0 max-w-full relative">
+          <header id="workspace-header" class="flex items-center justify-between gap-3 mb-3.5 min-w-0 max-w-full relative">
             <div class="flex items-center gap-2 min-w-0">
               <!-- Кнопка «Назад» (в разделе Архив) -->
               <button
                 id="archive-back-btn"
                 type="button"
-                class="hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 -ml-2 rounded-full text-xs font-medium text-neutral-500 hover:text-neutral-900 hover:bg-[#F4F5F7] transition shrink-0"
+                class="hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 -ml-1.5 rounded-full text-xs font-medium text-neutral-600 hover:text-neutral-900 hover:bg-white transition shrink-0"
               >
                 <i data-lucide="arrow-left" class="w-4 h-4 shrink-0"></i>
                 <span>Назад</span>
               </button>
 
-              <!-- Едва заметный индикатор синхронизации -->
-              <div id="sync-indicator" class="inline-flex items-center gap-1.5 text-xs font-normal text-neutral-300 min-w-0" title="Статус синхронизации">
-                <span id="sync-icon-idle" class="inline-flex items-center shrink-0 text-neutral-300">
+              <!-- Тихий индикатор синхронизации -->
+              <div id="sync-indicator" class="inline-flex items-center gap-1.5 text-xs font-normal text-neutral-400 min-w-0" title="Статус синхронизации">
+                <span id="sync-icon-idle" class="inline-flex items-center shrink-0 text-neutral-400">
                   <i data-lucide="cloud" class="w-4 h-4"></i>
                 </span>
-                <span id="sync-icon-saving" class="hidden items-center shrink-0 text-neutral-400 animate-spin">
+                <span id="sync-icon-saving" class="hidden items-center shrink-0 text-neutral-600 animate-spin">
                   <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
                 </span>
                 <span id="sync-icon-error" class="hidden items-center shrink-0 text-rose-500">
                   <i data-lucide="cloud-off" class="w-4 h-4"></i>
                 </span>
-                <span id="sync-dot" class="w-1.5 h-1.5 rounded-full bg-neutral-300 shrink-0"></span>
+                <span id="sync-dot" class="w-1.5 h-1.5 rounded-full bg-[#22C55E] shrink-0"></span>
                 <span id="sync-text" class="hidden truncate"></span>
               </div>
             </div>
 
-            <div class="flex items-center gap-1 shrink-0 relative">
+            <div class="flex items-center gap-1.5 shrink-0 relative">
               <button
                 id="header-add-btn"
                 type="button"
-                class="w-9 h-9 rounded-full text-neutral-400 hover:text-neutral-900 flex items-center justify-center active:scale-95 transition"
+                class="w-9 h-9 rounded-full bg-white border border-black/[0.04] shadow-[0_1px_2px_rgba(0,0,0,0.03)] text-neutral-800 hover:bg-neutral-100 flex items-center justify-center active:scale-95 transition"
                 title="Добавить вручную"
                 aria-label="Добавить задачу или заметку"
               >
@@ -162,7 +162,7 @@
               <button
                 id="header-menu-btn"
                 type="button"
-                class="w-9 h-9 rounded-full text-neutral-400 hover:text-neutral-900 flex items-center justify-center active:scale-95 transition"
+                class="w-9 h-9 rounded-full bg-white border border-black/[0.04] shadow-[0_1px_2px_rgba(0,0,0,0.03)] text-neutral-800 hover:bg-neutral-100 flex items-center justify-center active:scale-95 transition"
                 title="Меню"
                 aria-label="Меню"
               >
@@ -170,7 +170,7 @@
               </button>
 
               <!-- Выпадающее меню «•••» -->
-              <div id="header-menu-popover" class="hidden absolute right-0 top-10 z-30 w-56 max-w-[calc(100vw-2.5rem)] bg-white rounded-2xl p-1.5 border border-black/[0.06] shadow-[0_12px_36px_rgba(0,0,0,0.1)]">
+              <div id="header-menu-popover" class="hidden absolute right-0 top-11 z-30 w-56 max-w-[calc(100vw-2.5rem)] bg-white rounded-2xl p-1.5 border border-black/[0.06] shadow-[0_12px_36px_rgba(0,0,0,0.1)]">
                 <button id="menu-search-btn" type="button" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[12px] text-sm font-medium text-neutral-700 hover:bg-[#F4F5F7] transition text-left">
                   <i data-lucide="search" class="w-4 h-4 shrink-0 text-neutral-500"></i>
                   <span>Поиск</span>
@@ -208,16 +208,9 @@
             </div>
           </header>
 
-          <!-- Центральный Hero-блок -->
-          <section id="hero-section" class="text-center pt-5 pb-8 sm:pt-7 sm:pb-9 min-w-0">
-            <div id="hero-pill" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#F4F5F7] text-neutral-500"></div>
-            <p id="hero-count" class="text-[44px] leading-none font-semibold tracking-tight tabular-nums text-neutral-900 mt-3.5">0</p>
-            <p id="hero-subtitle" class="text-sm font-normal text-neutral-400 mt-2">активных задач</p>
-          </section>
-
           <!-- Скрываемая строка поиска -->
-          <div id="search-wrap" class="hidden mb-4 min-w-0 max-w-full">
-            <div class="flex items-center gap-2 bg-[#F4F5F7] rounded-[14px] px-3.5 py-2.5 border border-transparent focus-within:bg-white focus-within:border-black/[0.08] focus-within:ring-2 focus-within:ring-neutral-900/10 transition">
+          <div id="search-wrap" class="hidden mb-3.5 min-w-0 max-w-full">
+            <div class="flex items-center gap-2 bg-white rounded-[16px] px-3.5 py-2.5 border border-black/[0.04] shadow-[0_1px_3px_rgba(0,0,0,0.02)] focus-within:ring-2 focus-within:ring-neutral-900/10 transition">
               <i data-lucide="search" class="w-4 h-4 text-neutral-400 shrink-0"></i>
               <input
                 id="search-input"
@@ -231,7 +224,7 @@
               <button
                 id="search-close-btn"
                 type="button"
-                class="w-6 h-6 rounded-full text-neutral-400 hover:text-neutral-900 hover:bg-black/[0.05] flex items-center justify-center transition shrink-0"
+                class="w-6 h-6 rounded-full text-neutral-400 hover:text-neutral-900 hover:bg-[#F4F5F7] flex items-center justify-center transition shrink-0"
                 aria-label="Закрыть поиск"
                 title="Закрыть поиск"
               >
@@ -240,80 +233,144 @@
             </div>
           </div>
 
-          <!-- Тихий фильтр по тегам -->
-          <div id="tag-filter-bar" class="-mx-5 px-5 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 mb-4 min-w-0 touch-pan-x" role="tablist" aria-label="Фильтр по тегам">
-            <button type="button" data-filter-tag="" class="tag-filter-btn shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-medium transition">Все</button>
-            <button type="button" data-filter-tag="Работа" class="tag-filter-btn shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-medium transition">Работа</button>
-            <button type="button" data-filter-tag="Семья" class="tag-filter-btn shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-medium transition">Семья</button>
-            <button type="button" data-filter-tag="Личное" class="tag-filter-btn shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-medium transition">Личное</button>
-            <button type="button" data-filter-tag="Идеи" class="tag-filter-btn shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-medium transition">Идеи</button>
-            <button type="button" data-filter-tag="Покупки" class="tag-filter-btn shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-medium transition">Покупки</button>
+          <!-- Календарь со счётчиками задач (только на вкладке «Задачи») -->
+          <section id="tasks-calendar-card" class="bg-white rounded-[22px] p-3.5 border border-black/[0.04] shadow-[0_1px_3px_rgba(0,0,0,0.02)] mb-4 min-w-0 max-w-full">
+            <div class="flex items-center justify-between gap-2 min-w-0">
+              <button
+                id="cal-expand-btn"
+                type="button"
+                class="inline-flex items-center gap-1.5 text-[15px] font-semibold text-neutral-900 hover:text-neutral-700 transition min-w-0"
+                aria-expanded="false"
+              >
+                <span id="cal-month-title" class="truncate">Декабрь 2026</span>
+                <span id="cal-chevron-wrap" class="inline-flex text-neutral-400 transition-transform duration-200 shrink-0">
+                  <i data-lucide="chevron-down" class="w-4 h-4"></i>
+                </span>
+              </button>
+
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button
+                  id="cal-clear-date-btn"
+                  type="button"
+                  class="hidden px-2.5 py-1 rounded-full bg-[#F4F5F7] hover:bg-[#E5E7EB] text-xs font-medium text-neutral-700 transition"
+                >
+                  Все
+                </button>
+                <div id="cal-month-nav" class="hidden items-center gap-1">
+                  <button
+                    id="cal-prev-month-btn"
+                    type="button"
+                    class="w-7 h-7 rounded-full bg-[#F4F5F7] hover:bg-[#E5E7EB] text-neutral-600 flex items-center justify-center transition"
+                    aria-label="Предыдущий месяц"
+                  >
+                    <i data-lucide="chevron-left" class="w-3.5 h-3.5"></i>
+                  </button>
+                  <button
+                    id="cal-next-month-btn"
+                    type="button"
+                    class="w-7 h-7 rounded-full bg-[#F4F5F7] hover:bg-[#E5E7EB] text-neutral-600 flex items-center justify-center transition"
+                    aria-label="Следующий месяц"
+                  >
+                    <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-7 gap-1.5 text-center mt-3 mb-1.5">
+              <span class="text-[11px] font-medium text-neutral-400">Пн</span>
+              <span class="text-[11px] font-medium text-neutral-400">Вт</span>
+              <span class="text-[11px] font-medium text-neutral-400">Ср</span>
+              <span class="text-[11px] font-medium text-neutral-400">Чт</span>
+              <span class="text-[11px] font-medium text-neutral-400">Пт</span>
+              <span class="text-[11px] font-medium text-neutral-400">Сб</span>
+              <span class="text-[11px] font-medium text-neutral-400">Вс</span>
+            </div>
+
+            <div id="cal-days-grid" class="grid grid-cols-7 gap-1.5"></div>
+
+            <button
+              id="cal-strip-handle"
+              type="button"
+              class="w-full pt-2.5 pb-0.5 flex items-center justify-center group"
+              aria-label="Развернуть или свернуть календарь"
+            >
+              <span class="w-8 h-1 rounded-full bg-neutral-200 group-hover:bg-neutral-300 transition"></span>
+            </button>
+          </section>
+
+          <!-- Верхняя строка вкладки «Заметки» -->
+          <div id="notes-header-row" class="hidden flex items-center justify-between gap-2 mb-3.5 px-0.5 min-w-0">
+            <h1 class="text-[22px] leading-tight font-semibold tracking-tight text-neutral-900">Заметки</h1>
+            <span id="notes-count-pill" class="text-xs font-medium text-neutral-500 bg-white border border-black/[0.04] px-2.5 py-1 rounded-full tabular-nums shrink-0">0</span>
           </div>
 
           <!-- Раздел «Задачи» и «Заметки» -->
           <div id="view-tasks-notes" class="space-y-3.5 min-w-0 max-w-full">
-            <div id="items-list" class="space-y-3.5 min-w-0 max-w-full"></div>
+            <div id="items-section-heading" class="hidden px-0.5 flex items-center justify-between gap-2">
+              <span id="items-section-title" class="text-xs font-medium text-neutral-500">Задачи</span>
+              <span id="items-section-count" class="text-xs font-normal text-neutral-400 tabular-nums">0</span>
+            </div>
+
+            <div id="items-list" class="space-y-2.5 min-w-0 max-w-full"></div>
 
             <!-- Сворачиваемый блок «Выполнено сегодня» -->
-            <section id="done-today-section" class="hidden bg-[#F4F5F7] rounded-[22px] p-4 min-w-0 max-w-full">
+            <section id="done-today-section" class="hidden pt-1 min-w-0 max-w-full">
               <button
                 id="done-today-toggle"
                 type="button"
-                class="w-full flex items-center justify-between text-[11px] font-medium uppercase tracking-wider text-neutral-400 hover:text-neutral-700 transition"
+                class="w-full flex items-center justify-between px-1 py-1.5 text-xs font-medium text-neutral-400 hover:text-neutral-700 transition"
               >
                 <span id="done-today-label">Выполнено сегодня (0)</span>
                 <span id="done-today-chevron-wrap" class="inline-flex transition-transform duration-200">
                   <i data-lucide="chevron-down" class="w-4 h-4"></i>
                 </span>
               </button>
-              <div id="done-today-list" class="hidden mt-2 min-w-0 max-w-full"></div>
+              <div id="done-today-list" class="hidden mt-2 space-y-2.5 min-w-0 max-w-full"></div>
             </section>
           </div>
 
           <!-- Раздел «Архив» -->
-          <section id="view-archive" class="hidden min-w-0 max-w-full">
-            <div class="bg-[#F4F5F7] rounded-[22px] p-4 min-w-0 max-w-full">
-              <div class="flex flex-wrap items-center justify-between gap-2 mb-3 min-w-0">
-                <div class="flex items-center gap-2 min-w-0 flex-wrap">
-                  <div class="bg-white/80 p-1 rounded-full inline-flex items-center gap-0.5 shrink-0" role="tablist" aria-label="Фильтр архива">
-                    <button type="button" data-archive-type="all" class="archive-type-btn px-3 py-1 rounded-full text-xs font-medium transition">Все</button>
-                    <button type="button" data-archive-type="task" class="archive-type-btn px-3 py-1 rounded-full text-xs font-medium transition">Задачи</button>
-                    <button type="button" data-archive-type="note" class="archive-type-btn px-3 py-1 rounded-full text-xs font-medium transition">Заметки</button>
-                  </div>
-                  <span id="archive-count-pill" class="text-xs font-medium text-neutral-500 bg-white/80 px-2.5 py-1 rounded-full tabular-nums shrink-0">0</span>
-                </div>
-
-                <div id="archive-clear-wrap" class="flex items-center gap-1.5 shrink-0"></div>
-              </div>
-
-              <div id="archive-list" class="min-w-0 max-w-full"></div>
+          <section id="view-archive" class="hidden min-w-0 max-w-full space-y-3.5">
+            <div class="flex items-center justify-between gap-2 px-0.5 min-w-0">
+              <h1 class="text-[22px] leading-tight font-semibold tracking-tight text-neutral-900">Архив</h1>
+              <div id="archive-clear-wrap" class="flex items-center gap-1.5 shrink-0"></div>
             </div>
+
+            <div class="flex items-center justify-between gap-2 min-w-0 flex-wrap">
+              <div class="bg-white p-1 rounded-full border border-black/[0.04] inline-flex items-center gap-0.5 shrink-0" role="tablist" aria-label="Фильтр архива">
+                <button type="button" data-archive-type="all" class="archive-type-btn px-3 py-1 rounded-full text-xs font-medium transition">Все</button>
+                <button type="button" data-archive-type="task" class="archive-type-btn px-3 py-1 rounded-full text-xs font-medium transition">Задачи</button>
+                <button type="button" data-archive-type="note" class="archive-type-btn px-3 py-1 rounded-full text-xs font-medium transition">Заметки</button>
+              </div>
+              <span id="archive-count-pill" class="text-xs font-medium text-neutral-500 bg-white border border-black/[0.04] px-2.5 py-1 rounded-full tabular-nums shrink-0">0</span>
+            </div>
+
+            <div id="archive-list" class="space-y-2.5 min-w-0 max-w-full"></div>
           </section>
 
         </div>
       </main>
 
-      <!-- Сплошная чёрная нижняя панель (строго 3 кнопки) -->
+      <!-- Сплошная чёрная нижняя панель (строго 3 элемента: Задачи — Микрофон — Заметки) -->
       <nav id="bottom-dock" aria-label="Основная навигация" class="shrink-0 w-full bg-black px-5 pt-3.5 pb-[max(18px,env(safe-area-inset-bottom))] transition-opacity duration-200 z-30">
-        <div class="w-full max-w-[400px] mx-auto grid grid-cols-[1fr_auto_1fr] items-center gap-3">
-          <button type="button" data-nav-tab="tasks" class="bottom-nav-btn justify-self-start h-11 px-4 rounded-full flex items-center justify-center gap-1.5 text-xs font-medium transition">
-            <i data-lucide="check-square" class="w-4 h-4 shrink-0"></i>
-            <span>Задачи</span>
+        <div class="w-full max-w-[360px] mx-auto grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+          <button type="button" data-nav-tab="tasks" class="bottom-nav-btn justify-self-center py-2 px-3 text-[15px] transition">
+            Задачи
           </button>
 
           <button
             id="voice-capture-btn"
             type="button"
-            class="justify-self-center w-12 h-12 rounded-full bg-white text-[#0B0B0D] flex items-center justify-center shadow-[0_4px_14px_rgba(255,255,255,0.16)] hover:scale-[1.03] active:scale-95 transition shrink-0"
+            class="justify-self-center w-14 h-14 rounded-full bg-white text-black flex items-center justify-center shadow-[0_4px_18px_rgba(255,255,255,0.18)] hover:scale-[1.03] active:scale-95 transition shrink-0"
             aria-label="Голосовая запись"
             title="Записать голосом"
           >
-            <i data-lucide="mic" class="w-5 h-5"></i>
+            <i data-lucide="mic" class="w-6 h-6"></i>
           </button>
 
-          <button type="button" data-nav-tab="notes" class="bottom-nav-btn justify-self-end h-11 px-4 rounded-full flex items-center justify-center gap-1.5 text-xs font-medium transition">
-            <i data-lucide="sticky-note" class="w-4 h-4 shrink-0"></i>
-            <span>Заметки</span>
+          <button type="button" data-nav-tab="notes" class="bottom-nav-btn justify-self-center py-2 px-3 text-[15px] transition">
+            Заметки
           </button>
         </div>
       </nav>
