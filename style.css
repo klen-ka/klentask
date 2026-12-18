@@ -1,8 +1,9 @@
 /* Klentask — Minimal White & Dark Sheet Design System */
 
 :root {
-  --bg-page: #FFFFFF;
-  --bg-section: #F5F6F8;
+  --bg-page: #000000;
+  --bg-sheet: #FFFFFF;
+  --bg-section: #F4F5F7;
   --bg-dark: #0B0B0D;
   --bg-dark-card: #1C1C1F;
   --accent-positive-bg: #DCFCE7;
@@ -33,18 +34,16 @@ button,
   touch-action: manipulation;
 }
 
-/* Безопасные отступы для iPhone */
-.bottom-dock-safe {
-  bottom: max(12px, env(safe-area-inset-bottom));
-}
-
+/* Позиция тоста над сплошной чёрной нижней панелью */
 .toast-safe {
-  bottom: calc(5.25rem + env(safe-area-inset-bottom));
+  bottom: calc(5.5rem + env(safe-area-inset-bottom));
 }
 
-.workspace-safe {
-  padding-top: max(1.5rem, env(safe-area-inset-top));
-  padding-bottom: calc(6.75rem + env(safe-area-inset-bottom));
+/* Плавный скролл белой карточки и точное скругление низа в WebKit */
+.main-sheet-scroll {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  transform: translateZ(0);
 }
 
 /* Плавная анимация чёрной шторки */
@@ -75,6 +74,13 @@ button,
 }
 
 /* Обрезка строк */
+.line-clamp-1 {
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
 .line-clamp-2 {
   display: -webkit-box;
   -webkit-line-clamp: 2;

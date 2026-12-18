@@ -36,14 +36,12 @@
     selectedFilterTag: null, // null | one of ALLOWED_TAGS
     archiveTypeFilter: 'all', // 'all' | 'task' | 'note'
     doneTodayExpanded: false,
-    pendingDeleteId: null,
     pendingArchiveClear: false,
-    expandedNoteIds: new Set(),
     syncStatus: 'idle', // 'idle' | 'saving' | 'error'
     loadedUserId: null,
     lastSyncTimestamp: 0,
     toastTimer: null,
-    deleteResetTimer: null,
+    sheetDeleteTimer: null,
     archiveClearTimer: null,
     isLoadingItems: false,
 
@@ -59,6 +57,7 @@
     editingId: null,
     manualType: 'task',
     manualTag: null,
+    sheetPendingDelete: false,
     isSubmittingManual: false,
   };
 
@@ -88,7 +87,6 @@
     loginError: document.getElementById('login-error'),
     loginSubmitBtn: document.getElementById('login-submit-btn'),
 
-    headerBrand: document.getElementById('header-brand'),
     archiveBackBtn: document.getElementById('archive-back-btn'),
     syncIndicator: document.getElementById('sync-indicator'),
     syncDot: document.getElementById('sync-dot'),
@@ -174,6 +172,7 @@
     manualFormError: document.getElementById('manual-form-error'),
     manualCancelBtn: document.getElementById('manual-cancel-btn'),
     manualSubmitBtn: document.getElementById('manual-submit-btn'),
+    manualEditActions: document.getElementById('manual-edit-actions'),
 
     toastBanner: document.getElementById('toast-banner'),
     toastMessage: document.getElementById('toast-message'),
@@ -340,20 +339,23 @@
     dom.syncIconError.classList.toggle('inline-flex', status === 'error');
 
     if (status === 'saving') {
-      dom.syncDot.className = 'w-1.5 h-1.5 rounded-full bg-neutral-500 animate-pulse shrink-0';
-      dom.syncText.textContent = 'Сохранение…';
-      dom.syncIndicator.classList.remove('text-rose-500');
+      dom.syncDot.className = 'w-1.5 h-1.5 rounded-full bg-neutral-400 animate-pulse shrink-0';
+      dom.syncText.textContent = '';
+      dom.syncText.classList.add('hidden');
+      dom.syncIndicator.classList.remove('text-rose-500', 'text-neutral-300');
       dom.syncIndicator.classList.add('text-neutral-400');
     } else if (status === 'error') {
       dom.syncDot.className = 'w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0';
       dom.syncText.textContent = 'Ошибка сети';
-      dom.syncIndicator.classList.remove('text-neutral-400');
+      dom.syncText.classList.remove('hidden');
+      dom.syncIndicator.classList.remove('text-neutral-400', 'text-neutral-300');
       dom.syncIndicator.classList.add('text-rose-500');
     } else {
-      dom.syncDot.className = 'w-1.5 h-1.5 rounded-full bg-[#22C55E] shrink-0';
-      dom.syncText.textContent = 'Синхронизировано';
-      dom.syncIndicator.classList.remove('text-rose-500');
-      dom.syncIndicator.classList.add('text-neutral-400');
+      dom.syncDot.className = 'w-1.5 h-1.5 rounded-full bg-neutral-300 shrink-0';
+      dom.syncText.textContent = '';
+      dom.syncText.classList.add('hidden');
+      dom.syncIndicator.classList.remove('text-rose-500', 'text-neutral-400');
+      dom.syncIndicator.classList.add('text-neutral-300');
     }
   }
 
@@ -367,14 +369,16 @@
     dom.headerMenuPopover.classList.add('hidden');
   }
 
-  function clearPendingDelete() {
-    if (!state.pendingDeleteId) return;
-    state.pendingDeleteId = null;
-    if (state.deleteResetTimer) {
-      clearTimeout(state.deleteResetTimer);
-      state.deleteResetTimer = null;
+  function clearSheetPendingDelete() {
+    if (!state.sheetPendingDelete) return;
+    state.sheetPendingDelete = false;
+    if (state.sheetDeleteTimer) {
+      clearTimeout(state.sheetDeleteTimer);
+      state.sheetDeleteTimer = null;
     }
-    renderActiveView();
+    if (state.sheetMode === 'manual' && state.editingId) {
+      renderManualEditActions();
+    }
   }
 
   function clearPendingArchiveClear() {
@@ -461,9 +465,9 @@
 
   function resetWorkspaceOnSignOut() {
     closeSheet();
-    if (state.deleteResetTimer) {
-      clearTimeout(state.deleteResetTimer);
-      state.deleteResetTimer = null;
+    if (state.sheetDeleteTimer) {
+      clearTimeout(state.sheetDeleteTimer);
+      state.sheetDeleteTimer = null;
     }
     if (state.archiveClearTimer) {
       clearTimeout(state.archiveClearTimer);
@@ -481,9 +485,8 @@
     state.selectedFilterTag = null;
     state.archiveTypeFilter = 'all';
     state.doneTodayExpanded = false;
-    state.pendingDeleteId = null;
+    state.sheetPendingDelete = false;
     state.pendingArchiveClear = false;
-    state.expandedNoteIds.clear();
     state.editingId = null;
     state.reviewItems = [];
 
@@ -602,7 +605,7 @@
     const isVoice = mode === 'voice';
     dom.darkSheet.className = isVoice
       ? 'pointer-events-auto w-full bg-[#0B0B0D] text-white flex flex-col overflow-hidden sheet-transition h-[100dvh] max-w-none rounded-none'
-      : 'pointer-events-auto w-full bg-[#0B0B0D] text-white flex flex-col overflow-hidden sheet-transition max-w-[680px] max-h-[90dvh] rounded-t-[28px] border-t border-white/[0.08]';
+      : 'pointer-events-auto w-full bg-[#0B0B0D] text-white flex flex-col overflow-hidden sheet-transition max-w-[540px] max-h-[90dvh] rounded-t-[28px] border-t border-white/[0.08]';
 
     setThemeColor('#0B0B0D');
     document.body.style.overflow = 'hidden';
@@ -620,9 +623,14 @@
 
   function closeSheet() {
     cleanupVoiceSession(true);
+    if (state.sheetDeleteTimer) {
+      clearTimeout(state.sheetDeleteTimer);
+      state.sheetDeleteTimer = null;
+    }
     state.sheetMode = null;
     state.voicePhase = null;
     state.editingId = null;
+    state.sheetPendingDelete = false;
     state.reviewItems = [];
     state.isSavingReview = false;
     state.isSubmittingManual = false;
@@ -1186,9 +1194,14 @@
   // --- Ручное добавление / редактирование в чёрной шторке ---
 
   function openManualSheet({ item = null, defaultType = null } = {}) {
+    if (state.sheetDeleteTimer) {
+      clearTimeout(state.sheetDeleteTimer);
+      state.sheetDeleteTimer = null;
+    }
     state.editingId = item ? item.id : null;
     state.manualType = item ? item.type : (defaultType || (state.activeTab === 'notes' ? 'note' : 'task'));
     state.manualTag = item ? (item.tag || null) : null;
+    state.sheetPendingDelete = false;
 
     dom.manualTitleInput.value = item ? item.title : '';
     dom.manualContentInput.value = item ? (item.content || '') : '';
@@ -1198,10 +1211,12 @@
     openSheet('manual');
     showSheetSubView('manual');
     updateManualSheetUI();
-    autoResizeTextarea(dom.manualContentInput, 180);
+    autoResizeTextarea(dom.manualContentInput, 220);
     refreshIcons();
 
-    setTimeout(() => dom.manualTitleInput.focus(), 140);
+    if (!item) {
+      setTimeout(() => dom.manualTitleInput.focus(), 140);
+    }
   }
 
   function showManualFormError(msg) {
@@ -1212,6 +1227,67 @@
   function clearManualFormError() {
     dom.manualFormError.textContent = '';
     dom.manualFormError.classList.add('hidden');
+  }
+
+  function renderManualEditActions() {
+    const item = state.editingId ? state.items.find((i) => i.id === state.editingId) : null;
+    if (!item) {
+      dom.manualEditActions.classList.add('hidden');
+      dom.manualEditActions.innerHTML = '';
+      return;
+    }
+
+    dom.manualEditActions.classList.remove('hidden');
+
+    const isPinned = Boolean(item.is_pinned);
+    const pinBtnCls = isPinned
+      ? 'inline-flex items-center gap-1.5 px-3.5 h-9 rounded-full bg-white text-[#0B0B0D] text-xs font-medium transition'
+      : 'inline-flex items-center gap-1.5 px-3.5 h-9 rounded-full bg-[#1C1C1F] hover:bg-[#28282D] text-white/80 border border-white/[0.06] text-xs font-medium transition';
+
+    const moveLabel = item.type === 'task' ? 'Перенести в заметки' : 'Перенести в задачи';
+    const moveIcon = item.type === 'task' ? 'sticky-note' : 'check-square';
+
+    const isArchived = item.status === 'archived';
+    const archiveBtnHtml = isArchived
+      ? `<button type="button" data-sheet-action="restore" class="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-full bg-[#1C1C1F] hover:bg-[#28282D] text-white/80 border border-white/[0.06] text-xs font-medium transition">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5 shrink-0"></i>
+          <span>Восстановить</span>
+        </button>`
+      : `<button type="button" data-sheet-action="archive" class="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-full bg-[#1C1C1F] hover:bg-[#28282D] text-white/80 border border-white/[0.06] text-xs font-medium transition">
+          <i data-lucide="archive" class="w-3.5 h-3.5 shrink-0"></i>
+          <span>В архив</span>
+        </button>`;
+
+    const deleteBtnHtml = state.sheetPendingDelete
+      ? `<div class="inline-flex items-center gap-1.5">
+          <button type="button" data-sheet-action="delete-confirm" class="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-full bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/35 text-xs font-medium transition">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5 shrink-0"></i>
+            <span>Точно удалить?</span>
+          </button>
+          <button type="button" data-sheet-action="delete-cancel" class="px-3 h-9 rounded-full bg-[#1C1C1F] hover:bg-[#2A2A2E] text-white/75 text-xs font-medium transition">
+            Отмена
+          </button>
+        </div>`
+      : `<button type="button" data-sheet-action="delete-request" class="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-full bg-[#1C1C1F] hover:bg-rose-500/15 text-rose-400 border border-white/[0.06] text-xs font-medium transition">
+          <i data-lucide="trash-2" class="w-3.5 h-3.5 shrink-0"></i>
+          <span>Удалить</span>
+        </button>`;
+
+    dom.manualEditActions.innerHTML = `
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" data-sheet-action="toggle-pin" class="${pinBtnCls}">
+          <i data-lucide="pin" class="w-3.5 h-3.5 shrink-0"></i>
+          <span>${isPinned ? 'Открепить' : 'Закрепить'}</span>
+        </button>
+        <button type="button" data-sheet-action="toggle-type" class="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-full bg-[#1C1C1F] hover:bg-[#28282D] text-white/80 border border-white/[0.06] text-xs font-medium transition">
+          <i data-lucide="${moveIcon}" class="w-3.5 h-3.5 shrink-0"></i>
+          <span>${moveLabel}</span>
+        </button>
+        ${archiveBtnHtml}
+        ${deleteBtnHtml}
+      </div>
+    `;
+    refreshIcons();
   }
 
   function updateManualSheetUI() {
@@ -1244,6 +1320,7 @@
     }).join('');
 
     dom.manualSubmitBtn.textContent = isEditing ? 'Сохранить' : 'Добавить';
+    renderManualEditActions();
   }
 
   async function handleManualSubmit(e) {
@@ -1281,6 +1358,7 @@
             content,
             tag,
             due_date: dueDate,
+            is_new: false,
             updated_at: nowIso,
           })
           .eq('id', targetId)
@@ -1368,6 +1446,9 @@
     } catch (_) {
       state.items[index] = previous;
       renderActiveView();
+      if (state.sheetMode === 'manual' && state.editingId === itemId) {
+        renderManualEditActions();
+      }
       setSyncStatus('error');
       showToast('Не удалось обновить запись');
     }
@@ -1380,7 +1461,6 @@
 
     const removed = state.items[index];
     state.items.splice(index, 1);
-    state.pendingDeleteId = null;
 
     renderActiveView();
     setSyncStatus('saving');
@@ -1408,10 +1488,6 @@
     const item = state.items.find((i) => i.id === itemId);
     if (!item) return;
 
-    if (action !== 'delete-request' && action !== 'delete-confirm') {
-      state.pendingDeleteId = null;
-    }
-
     switch (action) {
       case 'toggle-done': {
         const isDone = item.status === 'done';
@@ -1425,64 +1501,16 @@
         );
         break;
       }
-      case 'toggle-pin': {
-        const nextPinned = !item.is_pinned;
-        mutateItem(itemId, { is_pinned: nextPinned }, nextPinned ? 'Закреплено' : 'Откреплено');
-        break;
-      }
       case 'edit': {
-        openManualSheet({ item });
-        break;
-      }
-      case 'to-note': {
-        mutateItem(itemId, { type: 'note', due_date: null }, 'Перенесено в заметки');
-        break;
-      }
-      case 'to-task': {
-        mutateItem(itemId, { type: 'task' }, 'Превращено в задачу');
-        break;
-      }
-      case 'archive-note': {
-        mutateItem(itemId, { status: 'archived' }, 'Заметка отправлена в архив');
+        if (item.is_new) {
+          mutateItem(itemId, { is_new: false }, null);
+        }
+        const latestItem = state.items.find((i) => i.id === itemId) || item;
+        openManualSheet({ item: latestItem });
         break;
       }
       case 'restore': {
         mutateItem(itemId, { status: 'active', done_at: null }, 'Восстановлено');
-        break;
-      }
-      case 'clear-new': {
-        if (item.is_new) {
-          mutateItem(itemId, { is_new: false }, 'Отмечено прочитанным');
-        }
-        break;
-      }
-      case 'toggle-expand': {
-        if (state.expandedNoteIds.has(itemId)) {
-          state.expandedNoteIds.delete(itemId);
-        } else {
-          state.expandedNoteIds.add(itemId);
-        }
-        renderActiveView();
-        break;
-      }
-      case 'delete-request': {
-        state.pendingDeleteId = itemId;
-        if (state.deleteResetTimer) clearTimeout(state.deleteResetTimer);
-        state.deleteResetTimer = setTimeout(() => {
-          if (state.pendingDeleteId === itemId) {
-            state.pendingDeleteId = null;
-            renderActiveView();
-          }
-        }, 4500);
-        renderActiveView();
-        break;
-      }
-      case 'delete-cancel': {
-        clearPendingDelete();
-        break;
-      }
-      case 'delete-confirm': {
-        deleteItem(itemId);
         break;
       }
       default:
@@ -1520,14 +1548,15 @@
 
   function updateNavigationUI() {
     const isArchive = state.activeTab === 'archive';
-    dom.headerBrand.classList.toggle('hidden', isArchive);
     dom.archiveBackBtn.classList.toggle('hidden', !isArchive);
+    dom.syncIndicator.classList.toggle('hidden', isArchive);
 
     dom.bottomNavBtns.forEach((btn) => {
       const isActive = btn.dataset.navTab === state.activeTab;
+      const alignCls = btn.dataset.navTab === 'tasks' ? 'justify-self-start' : 'justify-self-end';
       btn.className = isActive
-        ? 'bottom-nav-btn h-[52px] px-3 rounded-full flex items-center justify-center gap-1.5 text-xs font-medium transition bg-[#242426] text-white'
-        : 'bottom-nav-btn h-[52px] px-3 rounded-full flex items-center justify-center gap-1.5 text-xs font-medium transition text-white/55 hover:text-white';
+        ? `bottom-nav-btn ${alignCls} h-11 px-4 rounded-full flex items-center justify-center gap-1.5 text-xs font-medium transition bg-[#1C1C1E] text-white`
+        : `bottom-nav-btn ${alignCls} h-11 px-4 rounded-full flex items-center justify-center gap-1.5 text-xs font-medium transition text-white/50 hover:text-white/85`;
     });
   }
 
@@ -1539,8 +1568,8 @@
       const tagVal = btn.dataset.filterTag || null;
       const isActive = tagVal === state.selectedFilterTag;
       btn.className = isActive
-        ? 'tag-filter-btn shrink-0 whitespace-nowrap px-3.5 py-1.5 rounded-full text-xs font-medium transition bg-neutral-900 text-white'
-        : 'tag-filter-btn shrink-0 whitespace-nowrap px-3.5 py-1.5 rounded-full text-xs font-medium transition bg-[#F5F6F8] text-neutral-600 hover:bg-[#ECEEF1] hover:text-neutral-900';
+        ? 'tag-filter-btn shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-medium transition bg-[#E5E7EB] text-neutral-900'
+        : 'tag-filter-btn shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full text-xs font-medium transition bg-[#F4F5F7]/70 text-neutral-500 hover:bg-[#F4F5F7] hover:text-neutral-800';
     });
   }
 
@@ -1574,7 +1603,6 @@
       state.lastMainTab = nextTab;
     }
     state.activeTab = nextTab;
-    state.pendingDeleteId = null;
     state.pendingArchiveClear = false;
     closeHeaderMenu();
     updateNavigationUI();
@@ -1583,13 +1611,13 @@
 
   function updateHero({ newCount = 0, count = 0, subtitle = '', forceLabel = '' }) {
     if (forceLabel) {
-      dom.heroPill.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#F5F6F8] text-neutral-500';
+      dom.heroPill.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#F4F5F7] text-neutral-500';
       dom.heroPill.textContent = forceLabel;
     } else if (newCount > 0) {
       dom.heroPill.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#DCFCE7] text-[#15803D]';
       dom.heroPill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-[#22C55E] shrink-0"></span><span>${newCount} ${pluralizeRu(newCount, 'новая из TG', 'новых из TG', 'новых из TG')}</span>`;
     } else {
-      dom.heroPill.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#F5F6F8] text-neutral-500';
+      dom.heroPill.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#F4F5F7] text-neutral-500';
       dom.heroPill.textContent = formatHeroTodayRu();
     }
 
@@ -1597,79 +1625,33 @@
     dom.heroSubtitle.textContent = subtitle;
   }
 
-  function renderMetaRow(item, { showCreatedDate = false, topMargin = 'mt-2' } = {}) {
-    const parts = [];
-
-    if (item.is_new) {
-      parts.push(
-        `<button type="button" data-action="clear-new" data-id="${escapeHtml(item.id)}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#DCFCE7] text-[#15803D] text-xs font-medium hover:opacity-80 transition" title="Отметить прочитанным">
-          <span class="w-1.5 h-1.5 rounded-full bg-[#22C55E] shrink-0"></span>
-          <span>Новое</span>
-        </button>`
-      );
-    }
-
-    if (item.tag) {
-      parts.push(
-        `<span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-[#F5F6F8] text-neutral-600 text-xs font-normal">${escapeHtml(item.tag)}</span>`
-      );
-    }
-
-    if (item.type === 'task' && item.due_date) {
-      const due = formatDueDate(item.due_date);
-      let dueCls = 'bg-[#F5F6F8] text-neutral-600';
-      if (due.isOverdue) {
-        dueCls = 'bg-rose-50 text-rose-600 font-medium';
-      } else if (due.isToday) {
-        dueCls = 'bg-neutral-900 text-white font-medium';
-      }
-      parts.push(
-        `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs tabular-nums ${dueCls}">
-          <i data-lucide="calendar" class="w-3 h-3 shrink-0"></i>
-          <span>${escapeHtml(due.label)}</span>
-        </span>`
-      );
-    }
-
-    if (showCreatedDate && item.created_at) {
-      parts.push(
-        `<span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-[#F5F6F8] text-neutral-500 text-xs font-normal tabular-nums">${escapeHtml(formatCreatedDate(item.created_at))}</span>`
-      );
-    }
-
-    if (item.source && item.source !== 'web') {
-      const iconName = item.source === 'tg_voice' ? 'mic' : 'send';
-      const title = item.source === 'tg_voice' ? 'Голосовое из Telegram' : 'Из Telegram';
-      parts.push(
-        `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg text-neutral-400 text-xs font-normal" title="${title}">
-          <i data-lucide="${iconName}" class="w-3 h-3"></i>
-        </span>`
-      );
-    }
-
-    if (parts.length === 0) return '';
-    return `<div class="flex flex-wrap items-center gap-1.5 ${topMargin}">${parts.join('')}</div>`;
+  function renderSectionCard({ icon, label, contentHtml }) {
+    return `
+      <section class="bg-[#F4F5F7] rounded-[22px] p-4 min-w-0 max-w-full">
+        <div class="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-neutral-400 mb-2">
+          <i data-lucide="${escapeHtml(icon)}" class="w-3.5 h-3.5 shrink-0"></i>
+          <span>${escapeHtml(label)}</span>
+        </div>
+        <div class="min-w-0 max-w-full">${contentHtml}</div>
+      </section>
+    `;
   }
 
-  function renderDeleteControl(itemId) {
-    if (state.pendingDeleteId === itemId) {
-      return `
-        <div class="inline-flex items-center gap-1 shrink-0">
-          <button type="button" data-action="delete-confirm" data-id="${escapeHtml(itemId)}" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 text-xs font-medium transition">
-            Удалить?
-          </button>
-          <button type="button" data-action="delete-cancel" data-id="${escapeHtml(itemId)}" class="w-7 h-7 rounded-lg bg-[#F5F6F8] text-neutral-500 hover:text-neutral-900 flex items-center justify-center transition" title="Отмена" aria-label="Отменить удаление">
-            <i data-lucide="x" class="w-3.5 h-3.5"></i>
-          </button>
-        </div>
-      `;
+  function renderRowMetaRight({ tag = null, dateLabel = '', isOverdue = false }) {
+    const parts = [];
+    if (tag) {
+      parts.push(
+        `<span class="px-2 py-0.5 rounded-full bg-black/[0.045] text-neutral-500 text-[11px] font-medium whitespace-nowrap">${escapeHtml(tag)}</span>`
+      );
     }
-
-    return `
-      <button type="button" data-action="delete-request" data-id="${escapeHtml(itemId)}" class="w-7 h-7 rounded-lg text-neutral-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center transition shrink-0" title="Удалить" aria-label="Удалить">
-        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-      </button>
-    `;
+    if (dateLabel) {
+      const dateCls = isOverdue
+        ? 'text-xs font-medium text-rose-500 tabular-nums whitespace-nowrap'
+        : 'text-xs font-normal text-neutral-400 tabular-nums whitespace-nowrap';
+      parts.push(`<span class="${dateCls}">${escapeHtml(dateLabel)}</span>`);
+    }
+    if (parts.length === 0) return '';
+    return `<div class="shrink-0 flex items-center justify-end flex-wrap gap-1.5 pt-0.5 max-w-[44%]">${parts.join('')}</div>`;
   }
 
   function renderTaskRow(task, { isDone = false } = {}) {
@@ -1678,7 +1660,7 @@
 
     if (isDone) {
       return `
-        <article class="flex items-start gap-3 p-3.5 rounded-[14px] bg-white/75 min-w-0 max-w-full transition">
+        <article data-action="edit" data-id="${id}" class="flex items-start gap-3 py-3 first:pt-1.5 last:pb-0.5 border-b border-black/[0.05] last:border-b-0 cursor-pointer active:opacity-70 transition min-w-0 max-w-full">
           <button
             type="button"
             data-action="toggle-done"
@@ -1687,158 +1669,113 @@
             title="Вернуть в активные"
             aria-label="Вернуть задачу в активные"
           >
-            <i data-lucide="check" class="w-3.5 h-3.5"></i>
+            <i data-lucide="check" class="w-3 h-3"></i>
           </button>
           <div class="flex-1 min-w-0">
             <p class="text-sm font-normal text-neutral-400 line-through break-anywhere">${escapeHtml(task.title)}</p>
           </div>
-          ${renderDeleteControl(task.id)}
         </article>
       `;
     }
 
-    const pinBtnCls = task.is_pinned
-      ? 'w-7 h-7 rounded-lg bg-neutral-900 text-white flex items-center justify-center transition shrink-0'
-      : 'w-7 h-7 rounded-lg text-neutral-400 hover:text-neutral-900 hover:bg-[#F5F6F8] flex items-center justify-center transition shrink-0';
+    const newDotHtml = task.is_new
+      ? '<span class="inline-block w-1.5 h-1.5 rounded-full bg-[#22C55E] mr-1.5 align-middle -translate-y-[1px]" aria-label="Новое из Telegram"></span>'
+      : '';
+    const pinHtml = task.is_pinned
+      ? '<i data-lucide="pin" class="inline w-3 h-3 text-neutral-400 mr-1 -translate-y-[1px]" aria-label="Закреплено"></i>'
+      : '';
+    const due = task.due_date ? formatDueDate(task.due_date) : null;
+    const rightMetaHtml = renderRowMetaRight({
+      tag: task.tag,
+      dateLabel: due ? due.label : '',
+      isOverdue: Boolean(due?.isOverdue),
+    });
 
     return `
-      <article class="flex items-start gap-3 p-3.5 rounded-[14px] bg-white min-w-0 max-w-full transition">
+      <article data-action="edit" data-id="${id}" class="flex items-start gap-3 py-3 first:pt-1.5 last:pb-0.5 border-b border-black/[0.05] last:border-b-0 cursor-pointer active:opacity-70 transition min-w-0 max-w-full">
         <button
           type="button"
           data-action="toggle-done"
           data-id="${id}"
-          class="mt-0.5 w-5 h-5 rounded-full border-[1.5px] border-neutral-300 bg-white hover:border-neutral-900 flex items-center justify-center shrink-0 transition"
+          class="mt-0.5 w-5 h-5 rounded-full border-[1.5px] border-neutral-300 bg-white/80 hover:border-neutral-900 flex items-center justify-center shrink-0 transition"
           title="Отметить выполненной"
           aria-label="Выполнить задачу"
         ></button>
 
-        <div class="flex-1 min-w-0 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
-          <div class="flex-1 min-w-0">
-            <p class="text-sm font-medium text-neutral-900 leading-snug break-anywhere">${escapeHtml(task.title)}</p>
-            ${hasContent ? `<p class="text-sm font-normal text-neutral-500 mt-1 line-clamp-2 leading-snug break-anywhere">${escapeHtml(task.content)}</p>` : ''}
-            ${renderMetaRow(task)}
-          </div>
-
-          <div class="flex items-center gap-0.5 shrink-0 self-end sm:self-start">
-            ${task.is_new ? `
-              <button type="button" data-action="clear-new" data-id="${id}" class="w-7 h-7 rounded-lg text-[#15803D] bg-[#DCFCE7]/80 hover:bg-[#DCFCE7] flex items-center justify-center transition" title="Прочитано" aria-label="Отметить прочитанным">
-                <i data-lucide="check-check" class="w-3.5 h-3.5"></i>
-              </button>
-            ` : ''}
-            <button type="button" data-action="toggle-pin" data-id="${id}" class="${pinBtnCls}" title="${task.is_pinned ? 'Открепить' : 'Закрепить'}" aria-label="Закрепить">
-              <i data-lucide="pin" class="w-3.5 h-3.5"></i>
-            </button>
-            <button type="button" data-action="edit" data-id="${id}" class="w-7 h-7 rounded-lg text-neutral-400 hover:text-neutral-900 hover:bg-[#F5F6F8] flex items-center justify-center transition" title="Редактировать" aria-label="Редактировать">
-              <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
-            </button>
-            <button type="button" data-action="to-note" data-id="${id}" class="w-7 h-7 rounded-lg text-neutral-400 hover:text-neutral-900 hover:bg-[#F5F6F8] flex items-center justify-center transition" title="Перенести в заметки" aria-label="Перенести в заметки">
-              <i data-lucide="sticky-note" class="w-3.5 h-3.5"></i>
-            </button>
-            ${renderDeleteControl(task.id)}
-          </div>
+        <div class="flex-1 min-w-0">
+          <p class="text-sm font-medium text-neutral-900 leading-snug break-anywhere">${newDotHtml}${pinHtml}${escapeHtml(task.title)}</p>
+          ${hasContent ? `<p class="text-xs font-normal text-neutral-500 mt-0.5 line-clamp-1 leading-snug break-anywhere">${escapeHtml(task.content)}</p>` : ''}
         </div>
+
+        ${rightMetaHtml}
       </article>
     `;
   }
 
-  function renderNoteCard(note) {
+  function renderNoteRow(note) {
     const id = escapeHtml(note.id);
     const content = (note.content || '').trim();
-    const isLong = content.length > 220 || content.split('\n').length > 4;
-    const isExpanded = state.expandedNoteIds.has(note.id);
-
-    const pinBtnCls = note.is_pinned
-      ? 'w-7 h-7 rounded-lg bg-neutral-900 text-white flex items-center justify-center transition shrink-0'
-      : 'w-7 h-7 rounded-lg text-neutral-400 hover:text-neutral-900 hover:bg-[#F5F6F8] flex items-center justify-center transition shrink-0';
-
-    const metaHtml = renderMetaRow(note, { showCreatedDate: true, topMargin: 'mt-0' });
+    const newDotHtml = note.is_new
+      ? '<span class="inline-block w-1.5 h-1.5 rounded-full bg-[#22C55E] mr-1.5 align-middle -translate-y-[1px]" aria-label="Новое из Telegram"></span>'
+      : '';
+    const pinHtml = note.is_pinned
+      ? '<i data-lucide="pin" class="inline w-3 h-3 text-neutral-400 mr-1 -translate-y-[1px]" aria-label="Закреплено"></i>'
+      : '';
+    const rightMetaHtml = renderRowMetaRight({
+      tag: note.tag,
+      dateLabel: note.created_at ? formatCreatedDate(note.created_at) : '',
+    });
 
     return `
-      <article class="p-4 rounded-[14px] bg-white min-w-0 max-w-full transition">
-        <h3 class="text-sm font-medium text-neutral-900 leading-snug break-anywhere">${escapeHtml(note.title)}</h3>
-
-        ${content ? `
-          <p class="text-sm font-normal text-neutral-600 mt-1.5 whitespace-pre-line leading-relaxed break-anywhere ${isLong && !isExpanded ? 'line-clamp-4' : ''}">${escapeHtml(content)}</p>
-          ${isLong ? `
-            <button type="button" data-action="toggle-expand" data-id="${id}" class="mt-1.5 text-xs font-medium text-neutral-500 hover:text-neutral-900 transition">
-              ${isExpanded ? 'Свернуть' : 'Показать полностью'}
-            </button>
-          ` : ''}
-        ` : ''}
-
-        <div class="flex flex-wrap items-center justify-between gap-2 mt-2.5">
-          <div class="min-w-0">${metaHtml}</div>
-          <div class="flex items-center gap-0.5 shrink-0 ml-auto">
-            ${note.is_new ? `
-              <button type="button" data-action="clear-new" data-id="${id}" class="w-7 h-7 rounded-lg text-[#15803D] bg-[#DCFCE7]/80 hover:bg-[#DCFCE7] flex items-center justify-center transition" title="Прочитано" aria-label="Отметить прочитанным">
-                <i data-lucide="check-check" class="w-3.5 h-3.5"></i>
-              </button>
-            ` : ''}
-            <button type="button" data-action="toggle-pin" data-id="${id}" class="${pinBtnCls}" title="${note.is_pinned ? 'Открепить' : 'Закрепить'}" aria-label="Закрепить">
-              <i data-lucide="pin" class="w-3.5 h-3.5"></i>
-            </button>
-            <button type="button" data-action="edit" data-id="${id}" class="w-7 h-7 rounded-lg text-neutral-400 hover:text-neutral-900 hover:bg-[#F5F6F8] flex items-center justify-center transition" title="Редактировать" aria-label="Редактировать">
-              <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
-            </button>
-            <button type="button" data-action="to-task" data-id="${id}" class="w-7 h-7 rounded-lg text-neutral-400 hover:text-neutral-900 hover:bg-[#F5F6F8] flex items-center justify-center transition" title="Превратить в задачу" aria-label="Превратить в задачу">
-              <i data-lucide="check-square" class="w-3.5 h-3.5"></i>
-            </button>
-            <button type="button" data-action="archive-note" data-id="${id}" class="w-7 h-7 rounded-lg text-neutral-400 hover:text-neutral-900 hover:bg-[#F5F6F8] flex items-center justify-center transition" title="Отправить в архив" aria-label="Отправить в архив">
-              <i data-lucide="archive" class="w-3.5 h-3.5"></i>
-            </button>
-            ${renderDeleteControl(note.id)}
-          </div>
+      <article data-action="edit" data-id="${id}" class="flex items-start justify-between gap-3 py-3 first:pt-1.5 last:pb-0.5 border-b border-black/[0.05] last:border-b-0 cursor-pointer active:opacity-70 transition min-w-0 max-w-full">
+        <div class="flex-1 min-w-0">
+          <h3 class="text-sm font-medium text-neutral-900 leading-snug break-anywhere">${newDotHtml}${pinHtml}${escapeHtml(note.title)}</h3>
+          ${content ? `<p class="text-xs font-normal text-neutral-500 mt-0.5 line-clamp-2 leading-relaxed break-anywhere">${escapeHtml(content)}</p>` : ''}
         </div>
+
+        ${rightMetaHtml}
       </article>
     `;
   }
 
-  function renderArchiveCard(item) {
+  function renderArchiveRow(item) {
     const id = escapeHtml(item.id);
     const content = (item.content || '').trim();
-    const isLong = content.length > 220 || content.split('\n').length > 4;
-    const isExpanded = state.expandedNoteIds.has(item.id);
     const typeLabel = item.type === 'task' ? 'Задача' : 'Заметка';
-    const metaHtml = renderMetaRow(item, { showCreatedDate: true, topMargin: 'mt-0' });
+    const newDotHtml = item.is_new
+      ? '<span class="inline-block w-1.5 h-1.5 rounded-full bg-[#22C55E] mr-1.5 align-middle -translate-y-[1px]" aria-label="Новое из Telegram"></span>'
+      : '';
+    const dateLabel = item.created_at ? formatCreatedDate(item.created_at) : '';
 
     return `
-      <article class="p-4 rounded-[14px] bg-white min-w-0 max-w-full transition">
-        <div class="min-w-0">
-          <span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-[#F5F6F8] text-neutral-500 text-[11px] font-medium mb-1.5">${typeLabel}</span>
-          <h3 class="text-sm font-medium text-neutral-900 leading-snug break-anywhere">${escapeHtml(item.title)}</h3>
-        </div>
-
-        ${content ? `
-          <p class="text-sm font-normal text-neutral-600 mt-1.5 whitespace-pre-line leading-relaxed break-anywhere ${isLong && !isExpanded ? 'line-clamp-4' : ''}">${escapeHtml(content)}</p>
-          ${isLong ? `
-            <button type="button" data-action="toggle-expand" data-id="${id}" class="mt-1.5 text-xs font-medium text-neutral-500 hover:text-neutral-900 transition">
-              ${isExpanded ? 'Свернуть' : 'Показать полностью'}
-            </button>
-          ` : ''}
-        ` : ''}
-
-        <div class="flex flex-wrap items-center justify-between gap-2 mt-2.5">
-          <div class="min-w-0">${metaHtml}</div>
-          <div class="flex items-center gap-1 shrink-0 ml-auto">
-            ${item.is_new ? `
-              <button type="button" data-action="clear-new" data-id="${id}" class="w-7 h-7 rounded-lg text-[#15803D] bg-[#DCFCE7]/80 hover:bg-[#DCFCE7] flex items-center justify-center transition" title="Прочитано" aria-label="Отметить прочитанным">
-                <i data-lucide="check-check" class="w-3.5 h-3.5"></i>
-              </button>
-            ` : ''}
-            <button type="button" data-action="restore" data-id="${id}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#F5F6F8] hover:bg-neutral-900 hover:text-white text-neutral-700 text-xs font-medium transition" title="Восстановить в активные">
-              <i data-lucide="rotate-ccw" class="w-3.5 h-3.5 shrink-0"></i>
-              <span>Восстановить</span>
-            </button>
-            ${renderDeleteControl(item.id)}
+      <article data-action="edit" data-id="${id}" class="flex items-start justify-between gap-3 py-3 first:pt-1.5 last:pb-0.5 border-b border-black/[0.05] last:border-b-0 cursor-pointer active:opacity-70 transition min-w-0 max-w-full">
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center gap-1.5 mb-0.5">
+            <span class="text-[11px] font-medium text-neutral-400">${typeLabel}</span>
+            ${item.tag ? `<span class="text-[11px] font-normal text-neutral-400">· ${escapeHtml(item.tag)}</span>` : ''}
+            ${dateLabel ? `<span class="text-[11px] font-normal text-neutral-400 tabular-nums">· ${escapeHtml(dateLabel)}</span>` : ''}
           </div>
+          <h3 class="text-sm font-medium text-neutral-900 leading-snug break-anywhere">${newDotHtml}${escapeHtml(item.title)}</h3>
+          ${content ? `<p class="text-xs font-normal text-neutral-500 mt-0.5 line-clamp-1 leading-snug break-anywhere">${escapeHtml(content)}</p>` : ''}
         </div>
+
+        <button
+          type="button"
+          data-action="restore"
+          data-id="${id}"
+          class="mt-0.5 w-8 h-8 rounded-full text-neutral-400 hover:text-neutral-900 hover:bg-black/[0.05] flex items-center justify-center transition shrink-0"
+          title="Восстановить в активные"
+          aria-label="Восстановить в активные"
+        >
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+        </button>
       </article>
     `;
   }
 
   function renderFilteredEmptyState() {
     return `
-      <div class="py-10 text-center">
+      <div class="py-8 text-center">
         <p class="text-sm font-medium text-neutral-900">Ничего не найдено</p>
         <p class="text-xs font-normal text-neutral-500 mt-1">Попробуйте изменить запрос или сбросить фильтр</p>
         <button type="button" data-action="reset-filters" class="mt-3 px-4 py-1.5 rounded-full bg-white hover:bg-neutral-100 text-xs font-medium text-neutral-800 transition">
@@ -1888,16 +1825,48 @@
     });
 
     if (activeTasks.length === 0) {
-      dom.itemsList.innerHTML = `
-        <div class="py-10 text-center">
-          <p class="text-sm font-medium text-neutral-900">Нет активных задач</p>
-          <p class="text-xs font-normal text-neutral-500 mt-1">Нажмите на микрофон внизу или «+» сверху</p>
-        </div>
-      `;
+      dom.itemsList.innerHTML = renderSectionCard({
+        icon: 'check-square',
+        label: 'Задачи',
+        contentHtml: `
+          <div class="py-8 text-center">
+            <p class="text-sm font-medium text-neutral-900">Нет активных задач</p>
+            <p class="text-xs font-normal text-neutral-500 mt-1">Нажмите на микрофон внизу или «+» сверху</p>
+          </div>
+        `,
+      });
     } else if (filteredActiveTasks.length === 0) {
-      dom.itemsList.innerHTML = renderFilteredEmptyState();
+      dom.itemsList.innerHTML = renderSectionCard({
+        icon: 'check-square',
+        label: 'Задачи',
+        contentHtml: renderFilteredEmptyState(),
+      });
     } else {
-      dom.itemsList.innerHTML = filteredActiveTasks.map((t) => renderTaskRow(t)).join('');
+      const todayTasks = filteredActiveTasks.filter((t) => t.due_date && t.due_date <= todayStr);
+      const otherTasks = filteredActiveTasks.filter((t) => !t.due_date || t.due_date > todayStr);
+      const sections = [];
+
+      if (todayTasks.length > 0) {
+        sections.push(
+          renderSectionCard({
+            icon: 'calendar',
+            label: 'Сегодня',
+            contentHtml: todayTasks.map((t) => renderTaskRow(t)).join(''),
+          })
+        );
+      }
+
+      if (otherTasks.length > 0) {
+        sections.push(
+          renderSectionCard({
+            icon: 'check-square',
+            label: 'Все задачи',
+            contentHtml: otherTasks.map((t) => renderTaskRow(t)).join(''),
+          })
+        );
+      }
+
+      dom.itemsList.innerHTML = sections.join('');
     }
 
     if (doneTodayTasks.length > 0) {
@@ -1942,16 +1911,28 @@
     dom.doneTodayList.innerHTML = '';
 
     if (activeNotes.length === 0) {
-      dom.itemsList.innerHTML = `
-        <div class="py-10 text-center">
-          <p class="text-sm font-medium text-neutral-900">Заметок пока нет</p>
-          <p class="text-xs font-normal text-neutral-500 mt-1">Надиктуйте мысль или нажмите «+» сверху</p>
-        </div>
-      `;
+      dom.itemsList.innerHTML = renderSectionCard({
+        icon: 'sticky-note',
+        label: 'Заметки',
+        contentHtml: `
+          <div class="py-8 text-center">
+            <p class="text-sm font-medium text-neutral-900">Заметок пока нет</p>
+            <p class="text-xs font-normal text-neutral-500 mt-1">Надиктуйте мысль или нажмите «+» сверху</p>
+          </div>
+        `,
+      });
     } else if (filteredNotes.length === 0) {
-      dom.itemsList.innerHTML = renderFilteredEmptyState();
+      dom.itemsList.innerHTML = renderSectionCard({
+        icon: 'sticky-note',
+        label: 'Заметки',
+        contentHtml: renderFilteredEmptyState(),
+      });
     } else {
-      dom.itemsList.innerHTML = filteredNotes.map((n) => renderNoteCard(n)).join('');
+      dom.itemsList.innerHTML = renderSectionCard({
+        icon: 'sticky-note',
+        label: 'Заметки',
+        contentHtml: filteredNotes.map((n) => renderNoteRow(n)).join(''),
+      });
     }
   }
 
@@ -2009,7 +1990,7 @@
 
     if (allArchived.length === 0) {
       dom.archiveList.innerHTML = `
-        <div class="py-10 text-center">
+        <div class="py-8 text-center">
           <p class="text-sm font-medium text-neutral-900">Архив пуст</p>
           <p class="text-xs font-normal text-neutral-500 mt-1">Завершённые за прошлые дни задачи и архивные заметки появятся здесь</p>
         </div>
@@ -2017,7 +1998,7 @@
     } else if (filtered.length === 0) {
       dom.archiveList.innerHTML = renderFilteredEmptyState();
     } else {
-      dom.archiveList.innerHTML = filtered.map((item) => renderArchiveCard(item)).join('');
+      dom.archiveList.innerHTML = filtered.map((item) => renderArchiveRow(item)).join('');
     }
   }
 
@@ -2427,6 +2408,74 @@
     dom.manualForm.addEventListener('submit', handleManualSubmit);
     dom.manualCancelBtn.addEventListener('click', closeSheet);
 
+    dom.manualEditActions.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-sheet-action]');
+      if (!btn || !state.editingId) return;
+      const item = state.items.find((i) => i.id === state.editingId);
+      if (!item) return;
+
+      const sheetAction = btn.dataset.sheetAction;
+      if (sheetAction !== 'delete-request' && sheetAction !== 'delete-confirm') {
+        clearSheetPendingDelete();
+      }
+
+      switch (sheetAction) {
+        case 'toggle-pin': {
+          const nextPinned = !item.is_pinned;
+          mutateItem(item.id, { is_pinned: nextPinned }, nextPinned ? 'Закреплено' : 'Откреплено');
+          renderManualEditActions();
+          break;
+        }
+        case 'toggle-type': {
+          const nextType = item.type === 'task' ? 'note' : 'task';
+          const patch = nextType === 'note' ? { type: 'note', due_date: null } : { type: 'task' };
+          mutateItem(
+            item.id,
+            patch,
+            nextType === 'note' ? 'Перенесено в заметки' : 'Перенесено в задачи'
+          );
+          closeSheet();
+          break;
+        }
+        case 'archive': {
+          mutateItem(
+            item.id,
+            { status: 'archived' },
+            item.type === 'note' ? 'Заметка отправлена в архив' : 'Задача отправлена в архив'
+          );
+          closeSheet();
+          break;
+        }
+        case 'restore': {
+          mutateItem(item.id, { status: 'active', done_at: null }, 'Восстановлено');
+          closeSheet();
+          break;
+        }
+        case 'delete-request': {
+          e.stopPropagation();
+          state.sheetPendingDelete = true;
+          if (state.sheetDeleteTimer) clearTimeout(state.sheetDeleteTimer);
+          state.sheetDeleteTimer = setTimeout(() => {
+            clearSheetPendingDelete();
+          }, 4500);
+          renderManualEditActions();
+          break;
+        }
+        case 'delete-cancel': {
+          clearSheetPendingDelete();
+          break;
+        }
+        case 'delete-confirm': {
+          const targetId = item.id;
+          closeSheet();
+          deleteItem(targetId);
+          break;
+        }
+        default:
+          break;
+      }
+    });
+
     dom.darkSheetBackdrop.addEventListener('click', () => {
       if (state.sheetMode === 'manual') {
         closeSheet();
@@ -2490,8 +2539,8 @@
       if (!dom.headerMenuBtn.contains(e.target) && !dom.headerMenuPopover.contains(e.target)) {
         closeHeaderMenu();
       }
-      if (state.pendingDeleteId && !e.target.closest('[data-action^="delete-"]')) {
-        clearPendingDelete();
+      if (state.sheetPendingDelete && !e.target.closest('[data-sheet-action^="delete-"]')) {
+        clearSheetPendingDelete();
       }
       if (state.pendingArchiveClear && !e.target.closest('[data-archive-clear]')) {
         clearPendingArchiveClear();
@@ -2501,7 +2550,6 @@
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         closeHeaderMenu();
-        clearPendingDelete();
         clearPendingArchiveClear();
         if (state.sheetMode === 'manual') {
           closeSheet();
